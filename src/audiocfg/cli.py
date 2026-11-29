@@ -193,6 +193,7 @@ def analyze(
 ) -> None:
     import pandas as pd
 
+    from audiocfg.analysis.bootstrap import check_ci
     from audiocfg.analysis.pareto import curves, matched_clap_test, per_prompt, same_g_differences
 
     table = per_prompt(
@@ -217,6 +218,8 @@ def analyze(
         fd = pd.read_csv(fd_path) if fd_path.exists() else None
         results["verdict"] = verdict(results["matched_clap"], crit, fd)
     for name, df in results.items():
+        if "lo" in df:
+            check_ci(df, name)
         df.to_csv(out / f"{name}.csv", index=False, lineterminator="\n", float_format="%.6g")
     typer.echo(results["matched_clap"].round(3).to_string(index=False))
     if "verdict" in results:
@@ -260,9 +263,10 @@ def listen_tally(
 ) -> None:
     import pandas as pd
 
+    from audiocfg.analysis.bootstrap import check_ci
     from audiocfg.listen.abx import load_answers, tally
 
-    result = tally(load_answers(answers), pd.read_csv(pairs))
+    result = check_ci(tally(load_answers(answers), pd.read_csv(pairs)), "tally")
     result.to_csv(out, index=False, lineterminator="\n", float_format="%.4g")
     typer.echo(result.round(3).to_string(index=False))
 

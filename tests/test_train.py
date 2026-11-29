@@ -1,10 +1,11 @@
 import math
 
 import numpy as np
+import pandas as pd
 import pytest
 import torch
 
-from audiocfg.analysis.bootstrap import paired_ci
+from audiocfg.analysis.bootstrap import check_ci, paired_ci
 from audiocfg.train.loop import lr_at, train_null
 from audiocfg.train.objective import draws, noisy_and_target
 from audiocfg.train.probe import eval_losses, null_states
@@ -56,6 +57,16 @@ def test_lr_schedule():
 def test_paired_ci():
     ci = paired_ci(np.full(50, 0.3) + np.random.default_rng(0).normal(0, 0.01, 50))
     assert ci["lo"] < 0.3 < ci["hi"] and ci["lo"] > 0.29
+
+
+def test_check_ci():
+    ok = {"a": {"mean": 1.0, "lo": 0.5, "hi": 1.5}, "b": {"c": {"lo": 0.0, "hi": 0.0}}}
+    assert check_ci(ok) is ok
+    flipped = {k: -v for k, v in ok["a"].items()}
+    with pytest.raises(ValueError, match="b.c"):
+        check_ci({"b": {"c": flipped}, "x": 1})
+    with pytest.raises(ValueError):
+        check_ci(pd.DataFrame([ok["a"], flipped]))
 
 
 class _FakeTransformer(torch.nn.Module):
