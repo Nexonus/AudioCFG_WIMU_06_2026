@@ -85,6 +85,20 @@ class SweepConfig(StageConfig):
     unhashed_defaults: ClassVar[tuple[str, ...]] = ("first_prompt",)
 
 
+class Stage0Config(StageConfig):
+    prompts: Path = Path("data/eval_prompts.csv")
+    domain: str = "music"
+    prompts_per_domain: int = 24
+    first_prompt: int = 0
+    samples_per_prompt: int = 2
+    seed_set: str = "stage0"
+    guidance: tuple[float, ...] = (7, 2, 3, 4.5)
+    probe_nulls: dict[str, str] = {"t5_music": "t5:music"}
+    steps: int = 50
+    seconds: float = 10.0
+    batch_size: int = 2
+
+
 class ScoreConfig(StageConfig):
     clap_models: dict[str, str] = {
         "music": "laion/larger_clap_music_and_speech@195c3a3e68faebb3e2088b9a79e79b43ddbda76b",

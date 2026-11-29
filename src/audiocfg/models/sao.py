@@ -28,12 +28,25 @@ def guidance_rms(uncond: torch.Tensor, cond: torch.Tensor) -> torch.Tensor:
     return (cond - uncond).float().pow(2).flatten(1).mean(1).sqrt()
 
 
+def null_projection(
+    uncond: torch.Tensor, cond: torch.Tensor, probe: torch.Tensor, scale: torch.Tensor
+) -> torch.Tensor:
+    d = (cond.float() - uncond.float()).flatten(1)
+    delta = (probe.float() - uncond.float()).flatten(1)
+    beta = (delta * d).sum(1) / d.pow(2).sum(1)
+    side = (1 - scale.float())[:, None] * (delta - beta[:, None] * d)
+    g_eff = scale.float() - (scale.float() - 1) * beta
+    rho = side.norm(dim=1) / (g_eff[:, None] * d + side).norm(dim=1)
+    return torch.stack([beta, g_eff, rho], dim=1)
+
+
 @dataclass
 class SampleOutput:
     audio: torch.Tensor
     latents: torch.Tensor
     guidance_rms: torch.Tensor | None
     sample_rate: int
+    probe: dict[str, torch.Tensor] | None = None
 
 
 class StableAudio:
@@ -179,6 +192,7 @@ class StableAudio:
         seconds: float = 10.0,
         seconds_start: float = 0.0,
         decode: bool = True,
+        probe_nulls: dict[str, torch.Tensor] | None = None,
     ) -> SampleOutput:
         batch = len(prompts)
         if len(seeds) != batch:
@@ -186,14 +200,19 @@ class StableAudio:
         scale = torch.as_tensor(guidance_scale, dtype=torch.float32).flatten()
         scale = scale.expand(batch) if scale.numel() == 1 else scale
         use_cfg = bool((scale > 1).any())
+        probe_nulls = probe_nulls or {}
+        if probe_nulls and not use_cfg:
+            raise ValueError("probe_nulls need CFG (guidance > 1)")
+        copies = 2 + len(probe_nulls) if use_cfg else 1
 
         cond_states, global_states = self.conditioning(prompts, seconds_start, seconds)
         if use_cfg:
             if null_text is None:
                 null_text = torch.zeros(self.text_shape, dtype=cond_states.dtype)
             uncond_states = build_uncond(null_text.to(cond_states), batch)
-            encoder_states = torch.cat([uncond_states, cond_states], dim=0)
-            global_states = torch.cat([global_states, global_states], dim=0)
+            probe_states = [build_uncond(n.to(cond_states), batch) for n in probe_nulls.values()]
+            encoder_states = torch.cat([uncond_states, cond_states, *probe_states], dim=0)
+            global_states = torch.cat([global_states] * copies, dim=0)
         else:
             encoder_states = cond_states
 
@@ -203,14 +222,17 @@ class StableAudio:
         rotary = self.rotary(latents.shape[2], global_states.shape[1])
         scale = scale.to(self.device)
         norms = []
+        probe = {name: [] for name in probe_nulls}
 
         for t in self.scheduler.timesteps:
-            model_in = torch.cat([latents] * 2) if use_cfg else latents
+            model_in = torch.cat([latents] * copies)
             model_in = self.scheduler.scale_model_input(model_in, t)
             out = self.predict(model_in, t, encoder_states, global_states, rotary)
             if use_cfg:
-                uncond, cond = out.chunk(2)
+                uncond, cond, *probes = out.chunk(copies)
                 norms.append(guidance_rms(uncond, cond))
+                for name, p in zip(probe, probes, strict=True):
+                    probe[name].append(null_projection(uncond, cond, p, scale))
                 out = combine_cfg(uncond, cond, scale)
             latents = self.scheduler.step(out, t, latents, generator=generators).prev_sample
 
@@ -227,6 +249,7 @@ class StableAudio:
             latents=latents,
             guidance_rms=torch.stack(norms, dim=1).cpu() if norms else None,
             sample_rate=self.sample_rate,
+            probe={k: torch.stack(v, dim=1).cpu() for k, v in probe.items()} or None,
         )
 
 

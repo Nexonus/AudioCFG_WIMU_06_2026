@@ -1,0 +1,21 @@
+# Stage 0 (proposal 3.1): zero-null SAO trajectories, learned and T5("music") nulls measured on the side.
+name: stage0
+master_seed: 2026
+output_dir: outputs
+
+prompts: data/eval_prompts.csv
+domain: music
+prompts_per_domain: 24
+first_prompt: 0
+samples_per_prompt: 2
+seed_set: stage0
+
+# run order: g = 7 first, then the rest
+guidance: [7, 2, 3, 4.5]
+probe_nulls:
+  learned: results/null_music_v1/null_music_v1_learned_zero.safetensors
+  t5_music: "t5:music"
+
+steps: 50
+seconds: 10.0
+batch_size: 2

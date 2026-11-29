@@ -138,6 +138,33 @@ def sweep(
     run_sweep(sao, cfg, out, shard, shards)
 
 
+@app.command("stage0")
+def stage0_cmd(
+    config: Path = Path("configs/stage0.yaml"),
+    model: str = "stabilityai/stable-audio-open-1.0",
+    out: Path | None = None,
+    guidance: list[float] | None = None,
+) -> None:
+    from audiocfg.generate.stage0 import run_trajectory
+    from audiocfg.models.sao import StableAudio
+    from audiocfg.repro.config import Stage0Config
+    from audiocfg.repro.manifest import build_manifest, write_manifest
+
+    cfg = Stage0Config.from_yaml(config)
+    sao = StableAudio.load(model, dtype="auto", offload="off")
+    out = out or cfg.run_dir()
+    out.mkdir(parents=True, exist_ok=True)
+    paths, check = run_trajectory(sao, cfg, out, guidance)
+    inputs = {"prompts": cfg.prompts}
+    inputs |= {f"null_{k}": v for k, v in cfg.probe_nulls.items() if v.endswith(".safetensors")}
+    tag = "_".join(f"g{g:g}" for g in guidance or cfg.guidance)
+    manifest = build_manifest(
+        cfg, inputs=inputs, outputs={p.stem: p for p in paths}, extra={"guidance": tag} | check
+    )
+    write_manifest(out / f"manifest_{tag}.json", manifest)
+    typer.echo(f"-> {', '.join(map(str, paths))}")
+
+
 @app.command("collect-sweep")
 def collect_sweep(
     config: Path = Path("configs/sweep_pilot_A.yaml"), out: Path | None = None

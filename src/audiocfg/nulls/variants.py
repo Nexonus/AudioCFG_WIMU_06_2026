@@ -40,7 +40,13 @@ def resolve_null(spec: str, sao=None) -> torch.Tensor | None:
         if sao is None:
             raise ValueError("t5_empty needs the loaded model")
         return t5_empty_null(sao)
+    if spec.startswith("t5:"):
+        if sao is None:
+            raise ValueError("t5:<text> needs the loaded model")
+        return sao.encode_text([spec[3:]])[0].float().cpu()
     path = Path(spec)
     if path.suffix == ".safetensors" and path.exists():
         return load_null(path)
-    raise ValueError(f"unknown null: {spec!r} (use zero, t5_empty or a .safetensors file)")
+    raise ValueError(
+        f"unknown null: {spec!r} (use zero, t5_empty, t5:<text> or a .safetensors file)"
+    )
