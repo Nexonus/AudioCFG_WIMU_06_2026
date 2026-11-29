@@ -7,7 +7,7 @@ import torch
 
 from audiocfg.analysis.bootstrap import check_ci, paired_ci
 from audiocfg.train.loop import lr_at, train_null
-from audiocfg.train.objective import draws, noisy_and_target
+from audiocfg.train.objective import draws, noisy_and_target, sigma_bin_draws
 from audiocfg.train.probe import eval_losses, null_states
 
 SAO_SCHEDULER = dict(
@@ -48,6 +48,17 @@ def test_draws_depend_only_on_item_id():
     assert ((t1 > 0) & (t1 < 1)).all()
 
 
+def test_sigma_bin_draws_stay_in_their_bin():
+    edges = np.geomspace(500, 0.3, 11)
+    t, noise = sigma_bin_draws(2026, "s", ["a", "b"], edges, 3, (4, 8))
+    assert t.shape == (2, 30) and noise.shape == (2, 30, 4, 8)
+    sigma = torch.tan(t.double() * math.pi / 2).view(2, 10, 3)
+    hi, lo = torch.tensor(edges[:-1])[None, :, None], torch.tensor(edges[1:])[None, :, None]
+    assert ((sigma <= hi * 1.0001) & (sigma >= lo * 0.9999)).all()
+    t_b, noise_b = sigma_bin_draws(2026, "s", ["b"], edges, 3, (4, 8))
+    assert torch.equal(t[1], t_b[0]) and torch.equal(noise[1], noise_b[0])
+
+
 def test_lr_schedule():
     assert lr_at(0, 100, 1.0, 10) == pytest.approx(0.1)
     assert lr_at(10, 100, 1.0, 10) == pytest.approx(1.0)
@@ -83,7 +94,6 @@ class _FakeTransformer(torch.nn.Module):
 
 
 class _FakeSAO:
-
     device = torch.device("cpu")
     dtype = torch.float32
 
@@ -95,6 +105,40 @@ class _FakeSAO:
 
     def v_prediction(self, x_t, t, enc, glob):
         return enc[:, 0, :].reshape(x_t.shape) + 0 * self.transformer.frozen.weight.sum()
+
+
+class _ProbeSAO(_FakeSAO):
+    text_shape = (5, 32)
+
+    def encode_text(self, prompts):
+        return torch.zeros(len(prompts), 5, 32)
+
+
+def test_stage0_sigma_losses_and_late_rule(tmp_path):
+    from audiocfg.generate.stage0 import run_sigma_losses
+    from audiocfg.nulls.variants import save_null
+    from audiocfg.repro.config import Stage0Config
+
+    bad = torch.zeros(5, 32)
+    bad[0] = 3.0
+    cfg = Stage0Config(
+        name="t",
+        probe_nulls={"learned": str(save_null(tmp_path / "n.safetensors", bad)), "m": "t5:x"},
+        draws_per_bin=2,
+        eval_batch=7,
+    )
+    cache = {
+        "ids": [f"tr{i}" for i in range(6)],
+        "latents": torch.randn(6, 4, 8),
+        "seconds_total": torch.full((6,), 30.0),
+    }
+    path, rule = run_sigma_losses(_ProbeSAO(), cfg, cache, tmp_path)
+    table = pd.read_csv(path, dtype={"id": str})
+    assert len(table) == 6 * 10 * 3 and set(table.null) == {"zero", "learned", "m"}
+    assert rule["late_bins"] == [6, 7, 8, 9, 10]
+    assert rule["learned"]["worse_than_zero"] and rule["learned"]["n"] == 6
+    assert rule["m"]["mean"] == 0 and not rule["m"]["worse_than_zero"]
+    check_ci(rule)
 
 
 def test_train_null_only_moves_null_and_lowers_loss():
@@ -121,4 +165,4 @@ def test_train_null_only_moves_null_and_lowers_loss():
     assert after < before
     assert torch.equal(sao.transformer.frozen.weight, frozen_before)
     assert null.shape == init.shape and len(hist) == 200
-    assert torch.count_nonzero(null[1:]) == 0 
+    assert torch.count_nonzero(null[1:]) == 0

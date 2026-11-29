@@ -23,6 +23,26 @@ def v_loss(sao, x0, t, noise, encoder_states, global_states) -> torch.Tensor:
     return (out.float() - target).pow(2).flatten(1).mean(1)
 
 
+def sigma_to_t(sigma: torch.Tensor) -> torch.Tensor:
+    return torch.atan(sigma) * 2 / math.pi
+
+
+def sigma_bin_draws(master_seed: int, stream: str, item_ids, edges, k: int, shape):
+    log_edges = torch.tensor(edges, dtype=torch.float64).log()
+    ts, noises = [], []
+    for item_id in item_ids:
+        for b in range(len(edges) - 1):
+            for j in range(k):
+                seed = derive_seed(master_seed, stream, item_id, b, j)
+                gen = torch.Generator("cpu").manual_seed(seed)
+                u = torch.rand((), generator=gen, dtype=torch.float64)
+                sigma = (log_edges[b] + u * (log_edges[b + 1] - log_edges[b])).exp()
+                ts.append(sigma_to_t(sigma).float())
+                noises.append(torch.randn(shape, generator=gen))
+    n = len(item_ids)
+    return torch.stack(ts).view(n, -1), torch.stack(noises).view(n, -1, *shape)
+
+
 def draws(master_seed: int, stream: str, item_ids, k: int, shape, eps: float = 1e-3):
     """k fixed (t, noise) pairs per item, seeded by item id: identical for every null variant."""
     ts, noises = [], []

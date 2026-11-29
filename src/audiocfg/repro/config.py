@@ -97,6 +97,13 @@ class Stage0Config(StageConfig):
     steps: int = 50
     seconds: float = 10.0
     batch_size: int = 2
+    null_tracks: Path = Path("data/null_tracks.csv")
+    max_seconds: float = 30.0
+    sigma_bins: int = 10
+    sigma_range: tuple[float, float] = (0.3, 500.0)
+    draws_per_bin: int = 2
+    eval_batch: int = 8
+    late_sigma: float = 13.0
 
 
 class ScoreConfig(StageConfig):

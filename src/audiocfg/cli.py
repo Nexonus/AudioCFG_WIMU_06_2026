@@ -165,6 +165,50 @@ def stage0_cmd(
     typer.echo(f"-> {', '.join(map(str, paths))}")
 
 
+@app.command("stage0-losses")
+def stage0_losses_cmd(
+    fma_root: Path,
+    config: Path = Path("configs/stage0.yaml"),
+    model: str = "stabilityai/stable-audio-open-1.0",
+    out: Path | None = None,
+) -> None:
+    import json
+
+    import pandas as pd
+
+    from audiocfg.analysis.bootstrap import check_ci
+    from audiocfg.data.latents import encode_files, load_latents, save_latents
+    from audiocfg.generate.stage0 import run_sigma_losses
+    from audiocfg.models.sao import StableAudio
+    from audiocfg.repro.config import Stage0Config
+    from audiocfg.repro.manifest import build_manifest, write_manifest
+
+    cfg = Stage0Config.from_yaml(config)
+    sao = StableAudio.load(model, dtype="auto", offload="off")
+    out = out or cfg.run_dir()
+    out.mkdir(parents=True, exist_ok=True)
+    cache_path = out / "latents_val.safetensors"
+    if cache_path.exists():
+        cache = load_latents(cache_path)
+    else:
+        rows = pd.read_csv(cfg.null_tracks)
+        rows = rows[rows.split == "val"]
+        paths = [str(fma_root / p) for p in rows["fma_large_path"]]
+        ids = rows["id"].astype(str).tolist()
+        cache = encode_files(sao, paths, ids, cfg.master_seed, cfg.max_seconds)
+        save_latents(cache_path, cache)
+    path, rule = run_sigma_losses(sao, cfg, cache, out)
+    rule = {"tracks": len(cache["ids"]), "failed": len(cache["failed"])} | rule
+    (out / "loss_rule.json").write_text(json.dumps(check_ci(rule), indent=2))
+    inputs = {"null_tracks": cfg.null_tracks}
+    inputs |= {f"null_{k}": v for k, v in cfg.probe_nulls.items() if v.endswith(".safetensors")}
+    outputs = {"losses_sigma": path, "loss_rule": out / "loss_rule.json"}
+    write_manifest(
+        out / "manifest_losses.json", build_manifest(cfg, inputs=inputs, outputs=outputs)
+    )
+    typer.echo(json.dumps(rule, indent=1))
+
+
 @app.command("collect-sweep")
 def collect_sweep(
     config: Path = Path("configs/sweep_pilot_A.yaml"), out: Path | None = None

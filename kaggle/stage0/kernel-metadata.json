@@ -8,6 +8,7 @@
   "enable_gpu": true,
   "enable_internet": true,
   "dataset_sources": [
+    "brunosette/fma-large",
     "dharmeshjoshi0/stable-audio-open-1-0"
   ],
   "competition_sources": [],
