@@ -132,3 +132,73 @@ def test_verdict_non_inferiority_and_fd_direction():
     assert ok.pq_better and ok.ccds_not_worse and ok.fd_agrees and ok.advantage
     rows[1]["lo"] = -0.06
     assert not verdict(pd.DataFrame(rows), cfg, fd).iloc[0].advantage
+
+
+def test_stage0_strength_matches_direct_norm():
+    from audiocfg.analysis.stage0 import strength
+
+    rng = np.random.default_rng(0)
+    g, rows, truth = 7.0, [], []
+    for _ in range(20):
+        d, delta = rng.normal(size=64), rng.normal(size=64) * rng.uniform(0.1, 3)
+        beta = delta @ d / (d @ d)
+        side = (1 - g) * (delta - beta * d)
+        g_eff = g - (g - 1) * beta
+        rho = np.linalg.norm(side) / np.linalg.norm(g_eff * d + side)
+        rows.append({"guidance": g, "beta": beta, "g_eff": g_eff, "rho": rho})
+        truth.append(np.linalg.norm(d - delta) / np.linalg.norm(d))
+    assert np.allclose(strength(pd.DataFrame(rows)), truth)
+
+
+def test_stage0_step_late_and_blocks():
+    from audiocfg.analysis.stage0 import block_table, late_summary, step_table, w6_steps
+
+    rows = []
+    for p in ("a", "b"):
+        for s in (0, 1):
+            for step, sigma in zip(range(1, 5), (500.0, 20.0, 5.0, 1.0), strict=True):
+                beta = 0.5 if step < 3 else (-0.5 if p == "a" else 0.2)
+                rows.append(
+                    dict(
+                        prompt_id=p,
+                        sample=s,
+                        guidance=7.0,
+                        step=step,
+                        sigma=sigma,
+                        d_rms=1.0,
+                        null="learned",
+                        beta=beta,
+                        g_eff=7 - 6 * beta,
+                        rho=0.0,
+                    )
+                )
+    traj = pd.DataFrame(rows)
+    steps = step_table(traj)
+    assert np.allclose(steps["strength"], [0.5, 0.5, 1.15, 1.15])
+    late = late_summary(traj, 13.0)
+    assert late["late_steps"] == [3, 4]
+    assert late["learned"]["clips_beta_negative"] == 2 and late["learned"]["clips"] == 4
+    assert abs(late["learned"]["g_eff"]["mean"] - 7.9) < 1e-9
+
+    clips = pd.DataFrame(
+        [
+            dict(domain="music", guidance=7.0, null=n, guidance_rms=np.full(10, v))
+            for n, v in (("zero", 1.0), ("learned", 2.0))
+            for _ in range(3)
+        ]
+    )
+    blocks = block_table(w6_steps(clips, 7.0))
+    assert list(blocks["steps"]) == ["1-5", "6-10"] and np.allclose(blocks["strength"], 2.0)
+
+
+def test_stage0_loss_bins_percent():
+    from audiocfg.analysis.stage0 import loss_bins
+
+    losses = pd.DataFrame(
+        [
+            dict(id=i, bin=1, sigma_hi=500, sigma_lo=200, null=n, loss=v)
+            for i in (1, 2)
+            for n, v in (("zero", 1.0), ("learned", 0.98))
+        ]
+    )
+    assert np.allclose(loss_bins(losses)["learned_vs_zero_pct"], -2.0)

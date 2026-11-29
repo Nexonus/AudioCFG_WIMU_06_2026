@@ -209,6 +209,50 @@ def stage0_losses_cmd(
     typer.echo(json.dumps(rule, indent=1))
 
 
+@app.command("stage0-report")
+def stage0_report(
+    stage0_dir: Path = Path("results/stage0"),
+    config: Path = Path("configs/stage0.yaml"),
+    w6_clips: Path | None = Path("results/sweep_pilot_A/clips.parquet"),
+) -> None:
+    import json
+
+    import pandas as pd
+
+    from audiocfg.analysis.bootstrap import check_ci
+    from audiocfg.analysis.stage0 import (
+        block_table,
+        late_summary,
+        loss_bins,
+        plot,
+        step_table,
+        w6_steps,
+    )
+    from audiocfg.repro.config import Stage0Config
+
+    cfg = Stage0Config.from_yaml(config)
+    csv = dict(index=False, lineterminator="\n", float_format="%.6g")
+    bins = loss_bins(pd.read_csv(stage0_dir / "losses_sigma.csv"))
+    bins.to_csv(stage0_dir / "summary_losses.csv", **csv)
+    clips = pd.read_parquet(w6_clips) if w6_clips and w6_clips.exists() else None
+    for path in sorted(stage0_dir.glob("trajectory_g*.csv")):
+        traj = pd.read_csv(path)
+        g = float(traj["guidance"].iloc[0])
+        tag = path.stem.removeprefix("trajectory_")
+        steps = step_table(traj)
+        if clips is not None and (clips["guidance"] == g).any():
+            steps = pd.concat([steps, w6_steps(clips, g)], ignore_index=True)
+        blocks = block_table(steps)
+        late = check_ci(late_summary(traj, cfg.late_sigma))
+        steps.to_csv(stage0_dir / f"summary_steps_{tag}.csv", **csv)
+        blocks.to_csv(stage0_dir / f"summary_blocks_{tag}.csv", **csv)
+        (stage0_dir / f"summary_late_{tag}.json").write_text(json.dumps(late, indent=2))
+        plot(blocks, steps, bins, g, stage0_dir / f"stage0_{tag}.png")
+        wide = blocks.pivot(index="steps", columns="null", values="strength")
+        typer.echo(wide.reindex(blocks["steps"].unique()).round(2).to_string())
+        typer.echo(json.dumps({k: v for k, v in late.items() if isinstance(v, dict)}, indent=1))
+
+
 @app.command("collect-sweep")
 def collect_sweep(
     config: Path = Path("configs/sweep_pilot_A.yaml"), out: Path | None = None
