@@ -190,14 +190,16 @@ def analyze(
     out: Path = Path("results/analysis_pilot_A"),
     n_boot: int = 2000,
     criterion: Path | None = None,
+    clap: str = "clap",
 ) -> None:
     import pandas as pd
 
     from audiocfg.analysis.bootstrap import check_ci
     from audiocfg.analysis.pareto import curves, matched_clap_test, per_prompt, same_g_differences
 
+    scores = pd.read_parquet(score_dir / "scores.parquet")
     table = per_prompt(
-        pd.read_parquet(score_dir / "scores.parquet"),
+        scores.assign(clap=scores[clap]),
         pd.read_parquet(score_dir / "diversity.parquet"),
     )
     out.mkdir(parents=True, exist_ok=True)

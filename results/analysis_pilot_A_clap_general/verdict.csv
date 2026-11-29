@@ -1,0 +1,7 @@
+domain,g_learned,g_star_zero,pq_better,ccds_not_worse,fd_agrees,advantage
+music,6,2.31941,True,False,False,False
+music,7,2.52554,True,False,False,False
+music,9,2.29957,True,False,False,False
+sfx,6,3.85131,False,False,,False
+sfx,7,3.43888,False,False,,False
+sfx,9,3.53849,False,False,,False
