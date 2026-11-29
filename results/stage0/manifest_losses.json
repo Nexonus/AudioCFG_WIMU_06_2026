@@ -1,0 +1,101 @@
+{
+  "command": [
+    "/usr/local/bin/audiocfg",
+    "stage0-losses",
+    "/kaggle/input/datasets/brunosette/fma-large",
+    "--config",
+    "configs/stage0.yaml",
+    "--model",
+    "/kaggle/input/datasets/dharmeshjoshi0/stable-audio-open-1-0",
+    "--out",
+    "/kaggle/working/stage0"
+  ],
+  "config": {
+    "batch_size": 2,
+    "domain": "music",
+    "draws_per_bin": 2,
+    "eval_batch": 8,
+    "first_prompt": 0,
+    "guidance": [
+      7.0,
+      2.0,
+      3.0,
+      4.5
+    ],
+    "late_sigma": 13.0,
+    "master_seed": 2026,
+    "max_seconds": 30.0,
+    "name": "stage0",
+    "null_tracks": "data/null_tracks.csv",
+    "output_dir": "outputs",
+    "probe_nulls": {
+      "learned": "results/null_music_v1/null_music_v1_learned_zero.safetensors",
+      "t5_music": "t5:music"
+    },
+    "prompts": "data/eval_prompts.csv",
+    "prompts_per_domain": 24,
+    "samples_per_prompt": 2,
+    "seconds": 10.0,
+    "seed_set": "stage0",
+    "sigma_bins": 10,
+    "sigma_range": [
+      0.3,
+      500.0
+    ],
+    "steps": 50
+  },
+  "config_class": "Stage0Config",
+  "config_hash": "579828144af926690e2441ac747e07f2826a205bf713040ba582cdeadde6918e",
+  "created_utc": "2026-11-29T02:24:00+00:00",
+  "device": {
+    "cuda": true,
+    "cuda_version": "13.0",
+    "gpus": [
+      "Tesla T4",
+      "Tesla T4"
+    ]
+  },
+  "extra": {},
+  "git": {
+    "branch": "HEAD",
+    "commit": "c77e7708483426e52cb8a01fc3e7ea728c90cdf6",
+    "dirty": false
+  },
+  "inputs": {
+    "null_learned": {
+      "path": "results/null_music_v1/null_music_v1_learned_zero.safetensors",
+      "sha256": "8066d567cd62cb9302e99fb98bd478c2605c6e300c0b5e99c45db28ae5afa56a"
+    },
+    "null_tracks": {
+      "path": "data/null_tracks.csv",
+      "sha256": "ee65db3875ac3c66e4ddc5754f4c6ae82d84162badc54fe9a0eef75450791478"
+    }
+  },
+  "outputs": {
+    "loss_rule": {
+      "path": "/kaggle/working/stage0/loss_rule.json",
+      "sha256": "4130e5e9f3aadcb1788009936256cbcbaa432e9e3f15d5c71cc9b1ce53554ad8"
+    },
+    "losses_sigma": {
+      "path": "/kaggle/working/stage0/losses_sigma.csv",
+      "sha256": "3b405893d33533ee1cd2c4dcc131f6067b3f0038de16323139bae6668d57b45d"
+    }
+  },
+  "packages": {
+    "accelerate": "1.15.0",
+    "audiobox_aesthetics": null,
+    "audiocfg": "0.1.0",
+    "diffusers": "0.42.0",
+    "librosa": "0.11.0",
+    "numpy": "2.1.3",
+    "pandas": "2.3.3",
+    "safetensors": "0.8.0",
+    "scipy": "1.16.3",
+    "soundfile": "0.14.0",
+    "torch": "2.11.0+cu130",
+    "torchaudio": "2.11.0+cu130",
+    "transformers": "5.20.2"
+  },
+  "platform": "Linux-6.18.55+-x86_64-with-glibc2.39",
+  "python": "3.13.16"
+}
