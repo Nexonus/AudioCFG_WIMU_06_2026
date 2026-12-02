@@ -12,7 +12,7 @@ def fma_large_path(track_id: int) -> str:
 
 
 def split_by_artist(
-    tracks: pd.DataFrame, n_train: int, n_val: int, master_seed: int
+    tracks: pd.DataFrame, n_train: int, n_val: int, master_seed: int, train_set: int = 0
 ) -> pd.DataFrame:
     tracks = tracks.drop_duplicates("id").sort_values("id").reset_index(drop=True)
     artists = np.array(sorted(tracks["author"].astype(str).unique()))
@@ -29,12 +29,15 @@ def split_by_artist(
 
     is_val = tracks["author"].astype(str).isin(val_artists)
     parts = []
-    for split, pool, n in (("val", tracks[is_val], n_val), ("train", tracks[~is_val], n_train)):
-        if len(pool) < n:
-            raise ValueError(f"{split}: only {len(pool)} tracks, need {n}")
+    for split, pool, n, k in (
+        ("val", tracks[is_val], n_val, 0),
+        ("train", tracks[~is_val], n_train, train_set),
+    ):
+        if len(pool) < n * (k + 1):
+            raise ValueError(f"{split}: only {len(pool)} tracks, need {n * (k + 1)}")
         pick = np.random.default_rng(derive_seed(master_seed, "null_data", split)).permutation(
             len(pool)
-        )[:n]
+        )[n * k : n * (k + 1)]
         part = pool.iloc[np.sort(pick)].copy()
         part["split"] = split
         parts.append(part)

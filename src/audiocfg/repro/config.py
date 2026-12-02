@@ -50,6 +50,8 @@ class DataConfig(StageConfig):
     null_train_tracks: int = 2000
     null_val_tracks: int = 300
     sanity_tracks: int = 64
+    null_train_sets: int = 1
+    unhashed_defaults: ClassVar[tuple[str, ...]] = ("null_train_sets",)
 
 
 class NullTrainConfig(StageConfig):

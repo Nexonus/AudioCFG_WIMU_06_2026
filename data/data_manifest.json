@@ -7,6 +7,7 @@
     "clotho_captions_csv": "data\\raw\\clotho\\clotho_captions_evaluation.csv",
     "master_seed": 2026,
     "name": "data",
+    "null_train_sets": 3,
     "null_train_tracks": 2000,
     "null_val_tracks": 300,
     "output_dir": "data",
@@ -16,19 +17,16 @@
     "song_describer_csv": "data\\raw\\song_describer\\song_describer.csv"
   },
   "config_class": "DataConfig",
-  "config_hash": "cee85230a86e6364f46ebb80f499612ee6f1e41c222e8d15baa519e260f4a83a",
-  "created_utc": "2026-11-21T23:48:34+00:00",
+  "config_hash": "f79dd3578c344f031fd9ba80d313dbfb4cf75aed9ad4d8af41ffdf314e864ab1",
+  "created_utc": "2026-12-02T19:53:54+00:00",
   "device": {
-    "cuda": true,
-    "cuda_version": "12.6",
-    "gpus": [
-      "NVIDIA GeForce GTX 1660 Ti"
-    ]
+    "cuda": false,
+    "cuda_version": "12.6"
   },
   "extra": {},
   "git": {
-    "branch": "feat/learned-null",
-    "commit": "f152fca314939c4cb0d508b0fc75e5e2044fa98a",
+    "branch": "feature/phase-0",
+    "commit": "2866d5f33d594580af5acb2de3a56c7a9ebfb279",
     "dirty": true
   },
   "inputs": {
@@ -54,6 +52,14 @@
       "path": "data\\null_tracks.csv",
       "sha256": "ee65db3875ac3c66e4ddc5754f4c6ae82d84162badc54fe9a0eef75450791478"
     },
+    "null_tracks_B": {
+      "path": "data\\null_tracks_B.csv",
+      "sha256": "2fa106854e5bb3dd3bae23ed767a93c269c1f93059ecdd354cf0dbd0526e864e"
+    },
+    "null_tracks_C": {
+      "path": "data\\null_tracks_C.csv",
+      "sha256": "fe85fd0b29f5bbf1d083b9565586acb94d66f9c23c27d0bbb299f55014a558be"
+    },
     "sanity_tracks": {
       "path": "data\\sanity_tracks.csv",
       "sha256": "d1d6d33591b06c18519423b736408df6f48d81912a76d0de8073e8a3677a8510"
@@ -61,19 +67,19 @@
   },
   "packages": {
     "accelerate": "1.16.0",
-    "audiobox_aesthetics": null,
+    "audiobox_aesthetics": "0.0.4",
     "audiocfg": "0.1.0",
     "diffusers": "0.43.0",
-    "laion-clap": null,
+    "librosa": "1.0.1",
     "numpy": "2.5.5",
-    "openl3": null,
     "pandas": "3.1.1",
     "safetensors": "0.8.0",
     "scipy": "1.18.1",
+    "soundfile": "0.14.0",
     "torch": "2.14.1+cu126",
     "torchaudio": "2.11.0+cu126",
     "transformers": "5.24.0"
   },
-  "platform": "Windows-11-10.0.26200-SP0",
+  "platform": "Windows-11-10.0.26300-SP0",
   "python": "3.12.2"
 }

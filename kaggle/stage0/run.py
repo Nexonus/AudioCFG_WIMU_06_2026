@@ -4,8 +4,8 @@ from pathlib import Path
 
 COMMIT = "__COMMIT__"
 CONFIG = "configs/stage0.yaml"
-GUIDANCE = ["7"]
-LOSSES = True
+GUIDANCE = ["2", "3", "4.5"]
+LOSSES = False
 REPO = "https://github.com/Nexonus/AudioCFG_WIMU_06_2026"
 WORK = Path("/kaggle/working")
 SRC = WORK / "AudioCFG"

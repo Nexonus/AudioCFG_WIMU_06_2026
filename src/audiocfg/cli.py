@@ -67,12 +67,12 @@ def prepare_data(config: Path = Path("configs/data.yaml")) -> None:
         cfg.prompts_per_domain,
         cfg.master_seed,
     )
-    tracks = split_by_artist(
-        pd.read_csv(cfg.sao_fma_tracks, encoding="utf-8-sig"),
-        cfg.null_train_tracks,
-        cfg.null_val_tracks,
-        cfg.master_seed,
-    )
+    pool = pd.read_csv(cfg.sao_fma_tracks, encoding="utf-8-sig")
+    sets = [
+        split_by_artist(pool, cfg.null_train_tracks, cfg.null_val_tracks, cfg.master_seed, k)
+        for k in range(cfg.null_train_sets)
+    ]
+    tracks = sets[0]
     sanity = sanity_tracks(
         song_describer,
         prompts.loc[prompts.domain == "music", "source_id"],
@@ -84,6 +84,11 @@ def prepare_data(config: Path = Path("configs/data.yaml")) -> None:
     sanity.to_csv(sanity_path, index=False, lineterminator="\n")
     prompts.to_csv(prompts_path, index=False, lineterminator="\n")
     tracks.to_csv(tracks_path, index=False, lineterminator="\n")
+    extra_sets = {}
+    for k, part in enumerate(sets[1:], start=1):
+        path = out_dir / f"null_tracks_{chr(ord('A') + k)}.csv"
+        part.to_csv(path, index=False, lineterminator="\n")
+        extra_sets[path.stem] = path
     manifest = build_manifest(
         cfg,
         inputs={
@@ -95,7 +100,8 @@ def prepare_data(config: Path = Path("configs/data.yaml")) -> None:
             "eval_prompts": prompts_path,
             "null_tracks": tracks_path,
             "sanity_tracks": sanity_path,
-        },
+        }
+        | extra_sets,
     )
     write_manifest(out_dir / "data_manifest.json", manifest)
     typer.echo(prompts.groupby("domain").size().to_string())

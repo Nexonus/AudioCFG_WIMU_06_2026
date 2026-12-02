@@ -90,6 +90,16 @@ def test_split_by_artist_is_artist_disjoint_and_sized():
     pd.testing.assert_frame_equal(out, split_by_artist(_tracks(), 200, 50, 2026))
 
 
+def test_split_by_artist_train_sets_are_disjoint_with_shared_val():
+    sets = [split_by_artist(_tracks(), 100, 50, 2026, k) for k in range(3)]
+    pd.testing.assert_frame_equal(sets[0], split_by_artist(_tracks(), 100, 50, 2026))
+    trains = [set(s.loc[s.split == "train", "id"]) for s in sets]
+    assert all(len(t) == 100 for t in trains)
+    assert not (trains[0] & trains[1] or trains[0] & trains[2] or trains[1] & trains[2])
+    vals = [s.loc[s.split == "val", "id"].tolist() for s in sets]
+    assert vals[0] == vals[1] == vals[2]
+
+
 def test_fma_large_path():
     assert fma_large_path(2) == "000/000002.mp3"
     assert fma_large_path(123456) == "123/123456.mp3"
