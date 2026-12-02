@@ -1,0 +1,40 @@
+# Stage 0 for all null replicas (3 sets x 3 seeds, N*_late on A x 3 seeds) on one zero-null trajectory
+name: stage0_replicas
+master_seed: 2026
+output_dir: outputs
+
+prompts: data/eval_prompts.csv
+domain: music
+prompts_per_domain: 24
+first_prompt: 0
+samples_per_prompt: 2
+seed_set: stage0
+
+# run order: g = 7 first, then the rest
+guidance: [7, 2, 3, 4.5]
+probe_nulls:
+  t5_music: "t5:music"
+  N_A_s2026: results/null_music_v1/null_music_v1_learned_zero.safetensors
+  N_A_s2027: results/null_music_v1_s2027/null_music_v1_learned_zero.safetensors
+  N_A_s2028: results/null_music_v1_s2028/null_music_v1_learned_zero.safetensors
+  N_B_s2026: results/null_music_B_s2026/null_music_B_learned_zero.safetensors
+  N_B_s2027: results/null_music_B_s2027/null_music_B_learned_zero.safetensors
+  N_B_s2028: results/null_music_B_s2028/null_music_B_learned_zero.safetensors
+  N_C_s2026: results/null_music_C_s2026/null_music_C_learned_zero.safetensors
+  N_C_s2027: results/null_music_C_s2027/null_music_C_learned_zero.safetensors
+  N_C_s2028: results/null_music_C_s2028/null_music_C_learned_zero.safetensors
+  L_A_s2026: results/null_music_late_s2026/null_music_late_learned_zero.safetensors
+  L_A_s2027: results/null_music_late_s2027/null_music_late_learned_zero.safetensors
+  L_A_s2028: results/null_music_late_s2028/null_music_late_learned_zero.safetensors
+
+steps: 50
+seconds: 10.0
+batch_size: 1
+
+null_tracks: data/null_tracks.csv
+max_seconds: 30.0
+sigma_bins: 10
+sigma_range: [0.3, 500.0]
+draws_per_bin: 2
+eval_batch: 8
+late_sigma: 13.0

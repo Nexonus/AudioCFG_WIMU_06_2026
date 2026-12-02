@@ -232,6 +232,7 @@ def stage0_report(
     import pandas as pd
 
     from audiocfg.analysis.bootstrap import check_ci
+    from audiocfg.analysis.replicas import PROBE, probe_spread
     from audiocfg.analysis.stage0 import (
         block_table,
         late_summary,
@@ -260,9 +261,44 @@ def stage0_report(
         blocks.to_csv(stage0_dir / f"summary_blocks_{tag}.csv", **csv)
         (stage0_dir / f"summary_late_{tag}.json").write_text(json.dumps(late, indent=2))
         plot(blocks, steps, bins, g, stage0_dir / f"stage0_{tag}.png")
+        if blocks["null"].str.match(PROBE).any():
+            rep = probe_spread(blocks, "strength", ["steps"])
+            rep.to_csv(stage0_dir / f"summary_replicas_{tag}.csv", **csv)
         wide = blocks.pivot(index="steps", columns="null", values="strength")
         typer.echo(wide.reindex(blocks["steps"].unique()).round(2).to_string())
         typer.echo(json.dumps({k: v for k, v in late.items() if isinstance(v, dict)}, indent=1))
+
+
+@app.command("null-replicas-report")
+def null_replicas_report(
+    results: Path = Path("results"), out: Path = Path("results/null_replicas")
+) -> None:
+    import json
+
+    from audiocfg.analysis.bootstrap import check_ci
+    from audiocfg.analysis.replicas import (
+        cosine_matrix,
+        cosine_summary,
+        load_runs,
+        plot,
+        pooled_gain,
+        spread,
+    )
+
+    dirs = sorted(d for d in results.glob("null_music_*") if (d / "report.json").exists())
+    out.mkdir(parents=True, exist_ok=True)
+    csv = dict(index=False, lineterminator="\n", float_format="%.6g")
+    runs = load_runs(dirs)
+    runs.drop(columns="null").to_csv(out / "runs.csv", **csv)
+    spread(runs).to_csv(out / "spread_p0.csv", **csv)
+    cos = cosine_matrix(runs)
+    cos.to_csv(out / "cosine.csv", float_format="%.6f", lineterminator="\n")
+    cosine_summary(cos).to_csv(out / "cosine_summary.csv", **csv)
+    pooled = check_ci(pooled_gain(runs, [results / r for r in runs["run"]]))
+    (out / "pooled_gain.json").write_text(json.dumps(pooled, indent=2))
+    plot(runs, cos, out / "replicas.png")
+    typer.echo(runs[["label", "p0", "p0_lo", "p0_hi"]].to_string(index=False))
+    typer.echo(json.dumps(pooled, indent=1))
 
 
 @app.command("collect-sweep")

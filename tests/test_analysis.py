@@ -1,5 +1,6 @@
 import numpy as np
 import pandas as pd
+import pytest
 
 from audiocfg.analysis.pareto import match_on_curve, matched_clap_test, same_g_differences
 
@@ -202,3 +203,66 @@ def test_stage0_loss_bins_percent():
         ]
     )
     assert np.allclose(loss_bins(losses)["learned_vs_zero_pct"], -2.0)
+
+
+def _replica(root, name, tracks, seed=None, late=False, gain=0.001, null_scale=1.0):
+    import json
+
+    import torch
+
+    from audiocfg.nulls.variants import save_null
+
+    d = root / name
+    d.mkdir()
+    cfg = {"master_seed": 2026, "null_tracks": f"data/{tracks}.csv"}
+    if seed is not None:
+        cfg["train_seed"] = seed
+    if late:
+        cfg["sigma_range"] = [0.3, 13.0]
+    (d / "manifest.json").write_text(json.dumps({"config": cfg, "git": {"commit": "abcdef123"}}))
+    report = {
+        "p0_learned_zero": {"mean": gain, "lo": gain / 2, "hi": gain * 2, "n": 4},
+        "val_mean_loss": {"zero": 0.75, "learned_zero": 0.75 - gain},
+    }
+    (d / "report.json").write_text(json.dumps(report))
+    pd.DataFrame({"id": list("abcd"), "zero": 0.75, "learned_zero": 0.75 - gain}).to_csv(
+        d / "val_losses.csv", index=False
+    )
+    null = torch.ones(5, 32) * null_scale
+    null[0, 0] += seed or 0
+    save_null(d / "x_learned_zero.safetensors", null)
+    return d
+
+
+def test_null_replicas_report(tmp_path):
+    from audiocfg.analysis.replicas import (
+        cosine_matrix,
+        cosine_summary,
+        load_runs,
+        pooled_gain,
+        probe_spread,
+        spread,
+    )
+
+    dirs = [
+        _replica(tmp_path, "null_music_v1", "null_tracks"),
+        _replica(tmp_path, "null_music_v1_s2027", "null_tracks", 2027, gain=0.003),
+        _replica(tmp_path, "null_music_B_s2026", "null_tracks_B", 2026, gain=0.002),
+        _replica(tmp_path, "null_music_late_s2026", "null_tracks", 2026, late=True),
+    ]
+    runs = load_runs(dirs)
+    assert set(runs.label) == {"N_A_s2026", "N_A_s2027", "N_B_s2026", "L_A_s2026"}
+    sp = spread(runs).set_index(["variant", "set"])
+    assert sp.loc[("N", "A"), "mean"] == pytest.approx(0.002)
+    assert sp.loc[("N", "all"), "n"] == 2
+    pooled = pooled_gain(runs, dirs)
+    assert pooled["N"]["mean"] == pytest.approx(0.002) and pooled["N"]["runs"] == 3
+    cos = cosine_matrix(runs)
+    assert np.allclose(np.diag(cos), 1)
+    kinds = set(cosine_summary(cos)["pair"])
+    assert {"N_same_set", "N_other_set", "N_vs_L"} <= kinds
+    blocks = pd.DataFrame(
+        {"null": ["N_A_s1", "N_B_s2", "t5_music"], "steps": "1-5", "strength": [1.0, 3.0, 9.0]}
+    )
+    rep = probe_spread(blocks, "strength", ["steps"])
+    assert len(rep) == 1 and rep["mean"].iat[0] == 2.0 and rep["count"].iat[0] == 2
