@@ -12,7 +12,7 @@ from audiocfg.nulls.variants import save_null, t5_empty_null, zero_null
 from audiocfg.repro.config import NullTrainConfig
 from audiocfg.repro.manifest import build_manifest, write_manifest
 from audiocfg.train.loop import train_null
-from audiocfg.train.objective import draws
+from audiocfg.train.objective import draws, sigma_to_t
 from audiocfg.train.probe import eval_losses, null_states, text_states
 
 
@@ -25,12 +25,26 @@ def _cached(path: Path, make) -> dict:
 
 
 def run_null_experiment(
-    sao, cfg: NullTrainConfig, fma_root: Path, song_describer_audio: Path, out: Path
+    sao,
+    cfg: NullTrainConfig,
+    fma_root: Path,
+    song_describer_audio: Path,
+    out: Path,
+    latents_dir: Path | None = None,
+    encode_only: bool = False,
 ) -> dict:
     out.mkdir(parents=True, exist_ok=True)
+    latents_dir = latents_dir or out
+    latents_dir.mkdir(parents=True, exist_ok=True)
     tracks = pd.read_csv(cfg.null_tracks)
     sanity = pd.read_csv(cfg.sanity_tracks, dtype={"track_id": str})
-    report: dict = {"config_hash": cfg.config_hash()}
+    train_seed = cfg.master_seed if cfg.train_seed is None else cfg.train_seed
+    t_range = None
+    if cfg.sigma_range is not None:
+        t_range = tuple(float(sigma_to_t(torch.tensor(s))) for s in cfg.sigma_range)
+    report: dict = {"config_hash": cfg.config_hash(), "train_seed": train_seed}
+    if t_range is not None:
+        report["t_range"] = t_range
 
     def encode(rows, root, col, ids):
         paths = [str(root / p) for p in rows[col]]
@@ -41,15 +55,18 @@ def run_null_experiment(
         rows = tracks[tracks.split == split]
         ids = rows["id"].astype(str).tolist()
         caches[split] = _cached(
-            out / f"latents_{split}.safetensors", encode(rows, fma_root, "fma_large_path", ids)
+            latents_dir / f"latents_{split}.safetensors",
+            encode(rows, fma_root, "fma_large_path", ids),
         )
     caches["sanity"] = _cached(
-        out / "latents_sanity.safetensors",
+        latents_dir / "latents_sanity.safetensors",
         encode(sanity, song_describer_audio, "ref_audio", sanity["track_id"].tolist()),
     )
     report["latents"] = {
         k: {"n": len(v["ids"]), "failed": len(v["failed"])} for k, v in caches.items()
     }
+    if encode_only:
+        return report
     shape = tuple(caches["train"]["latents"].shape[1:])
 
     def losses(cache, k, stream, states, needs_seconds=False, items=None):
@@ -105,13 +122,14 @@ def run_null_experiment(
             steps=cfg.steps,
             batch_size=cfg.batch_size,
             lr=cfg.lr,
-            master_seed=cfg.master_seed,
+            master_seed=train_seed,
             warmup=cfg.warmup,
             weight_decay=cfg.weight_decay,
             grad_clip=cfg.grad_clip,
             eval_every=cfg.eval_every,
             eval_fn=quick_val,
             log=lambda row: print(row, flush=True),
+            t_range=t_range,
         )
         save_null(out / f"{cfg.name}_{name}.safetensors", null, {"init": init, **report})
         pd.DataFrame(history).to_csv(out / f"history_{name}.csv", index=False)

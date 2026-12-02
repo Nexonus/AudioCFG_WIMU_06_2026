@@ -70,6 +70,9 @@ class NullTrainConfig(StageConfig):
     val_draws: int = 4
     sanity_draws: int = 2
     eval_batch: int = 8
+    train_seed: int | None = None
+    sigma_range: tuple[float, float] | None = None
+    unhashed_defaults: ClassVar[tuple[str, ...]] = ("train_seed", "sigma_range")
 
 
 class SweepConfig(StageConfig):

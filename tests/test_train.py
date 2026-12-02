@@ -166,3 +166,44 @@ def test_train_null_only_moves_null_and_lowers_loss():
     assert torch.equal(sao.transformer.frozen.weight, frozen_before)
     assert null.shape == init.shape and len(hist) == 200
     assert torch.count_nonzero(null[1:]) == 0
+
+
+def _train(**kw):
+    sao = _FakeSAO()
+    args = dict(steps=5, batch_size=4, lr=0.05, master_seed=1, warmup=1, log=lambda row: None)
+    return train_null(
+        sao,
+        torch.randn(8, 4, 8, generator=torch.Generator().manual_seed(0)),
+        torch.full((8,), 30.0),
+        torch.zeros(5, 32),
+        **(args | kw),
+    )
+
+
+def test_train_null_t_range_default_matches_full_range_and_seed_matters():
+    a, _ = _train()
+    b, _ = _train(t_range=None)
+    c, _ = _train(master_seed=2)
+    assert torch.equal(a, b) and not torch.equal(a, c)
+
+
+def test_train_null_t_range_limits_sampled_t(monkeypatch):
+    import audiocfg.train.loop as loop
+
+    seen = []
+    real = loop.v_loss
+    monkeypatch.setattr(
+        loop, "v_loss", lambda sao, x0, t, *a: seen.append(t) or real(sao, x0, t, *a)
+    )
+    _train(t_range=(0.0006, 0.5))
+    t = torch.cat(seen)
+    assert t.min() >= 0.0006 and t.max() <= 0.5
+
+
+def test_null_config_hash_unchanged_by_new_defaults():
+    from audiocfg.repro.config import NullTrainConfig
+
+    cfg = NullTrainConfig.from_yaml("configs/null_music_v1.yaml")
+    assert cfg.config_hash() == "365cc08090c86483648b9e23c0bdbf689e6f89b3000dfa5235dc2ad453d81118"
+    late = NullTrainConfig.from_yaml("configs/null_music_late.yaml")
+    assert late.sigma_range == (0.3, 13.0) and late.config_hash() != cfg.config_hash()

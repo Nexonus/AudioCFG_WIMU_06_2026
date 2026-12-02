@@ -115,14 +115,20 @@ def train_null_cmd(
     config: Path = Path("configs/null_music_v1.yaml"),
     model: str = "stabilityai/stable-audio-open-1.0",
     out: Path | None = None,
+    train_seed: int | None = None,
+    latents: Path | None = None,
+    encode_only: bool = False,
 ) -> None:
     from audiocfg.models.sao import StableAudio
     from audiocfg.repro.config import NullTrainConfig
     from audiocfg.train.run import run_null_experiment
 
     cfg = NullTrainConfig.from_yaml(config)
+    if train_seed is not None:
+        cfg = NullTrainConfig.model_validate(cfg.model_dump() | {"train_seed": train_seed})
     sao = StableAudio.load(model, dtype="auto", offload="off")
-    run_null_experiment(sao, cfg, fma_root, song_describer_audio, out or cfg.run_dir())
+    out = out or cfg.run_dir()
+    run_null_experiment(sao, cfg, fma_root, song_describer_audio, out, latents, encode_only)
 
 
 @app.command()

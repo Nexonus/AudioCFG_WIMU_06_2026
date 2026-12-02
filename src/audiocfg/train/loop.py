@@ -33,6 +33,7 @@ def train_null(
     eval_every: int = 0,
     eval_fn: Callable[[torch.Tensor], float] | None = None,
     log: Callable[[dict], None] = print,
+    t_range: tuple[float, float] | None = None,
 ) -> tuple[torch.Tensor, list[dict]]:
     null = torch.nn.Parameter(init.detach().float().clone().to(sao.device))
     opt = torch.optim.AdamW([null], lr=lr, weight_decay=weight_decay)
@@ -45,7 +46,10 @@ def train_null(
     for step in range(steps):
         gen = torch.Generator("cpu").manual_seed(derive_seed(master_seed, "train_null", step))
         idx = torch.randint(0, n, (batch_size,), generator=gen)
-        t = 1e-3 + (1 - 2e-3) * torch.rand(batch_size, generator=gen)
+        if t_range is None:
+            t = 1e-3 + (1 - 2e-3) * torch.rand(batch_size, generator=gen)
+        else:
+            t = t_range[0] + (t_range[1] - t_range[0]) * torch.rand(batch_size, generator=gen)
         noise = torch.randn((batch_size, *latents.shape[1:]), generator=gen)
         x0 = latents[idx].to(sao.device)
         _, glob = sao.encode_timing(batch_size, 0.0, seconds[idx].tolist())
