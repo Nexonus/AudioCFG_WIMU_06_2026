@@ -1,0 +1,107 @@
+{
+  "command": [
+    "/usr/local/bin/audiocfg",
+    "train-null",
+    "/kaggle/input/datasets/brunosette/fma-large",
+    "/kaggle/input/datasets/chibuzokelechi/song-describer-dataset/song_describer/audio",
+    "--model",
+    "/kaggle/input/datasets/dharmeshjoshi0/stable-audio-open-1-0",
+    "--config",
+    "configs/null_music_v1.yaml",
+    "--train-seed",
+    "2028",
+    "--latents",
+    "/kaggle/working/latents/null_tracks",
+    "--out",
+    "/kaggle/working/null_music_v1_s2028"
+  ],
+  "config": {
+    "batch_size": 8,
+    "eval_batch": 8,
+    "eval_every": 250,
+    "eval_items": 64,
+    "grad_clip": 1.0,
+    "inits": [
+      "zero"
+    ],
+    "lr": 0.005,
+    "master_seed": 2026,
+    "max_seconds": 30.0,
+    "name": "null_music_v1",
+    "null_tracks": "data/null_tracks.csv",
+    "output_dir": "outputs",
+    "sanity_draws": 2,
+    "sanity_tracks": "data/sanity_tracks.csv",
+    "sigma_range": null,
+    "steps": 1500,
+    "train_seed": 2028,
+    "val_draws": 4,
+    "warmup": 100,
+    "weight_decay": 0.0
+  },
+  "config_class": "NullTrainConfig",
+  "config_hash": "118b24b00066172876a4c36095b15a34a72b4df8061d276777fe07b46aa1c4f1",
+  "created_utc": "2026-12-02T23:18:06+00:00",
+  "device": {
+    "cuda": true,
+    "cuda_version": "13.0",
+    "gpus": [
+      "Tesla T4"
+    ]
+  },
+  "extra": {},
+  "git": {
+    "branch": "HEAD",
+    "commit": "4bb156fb96670f582053303db740b43eb0cfc95a",
+    "dirty": false
+  },
+  "inputs": {
+    "null_tracks": {
+      "path": "data/null_tracks.csv",
+      "sha256": "ee65db3875ac3c66e4ddc5754f4c6ae82d84162badc54fe9a0eef75450791478"
+    },
+    "sanity_tracks": {
+      "path": "data/sanity_tracks.csv",
+      "sha256": "d1d6d33591b06c18519423b736408df6f48d81912a76d0de8073e8a3677a8510"
+    }
+  },
+  "outputs": {
+    "history_learned_zero.csv": {
+      "path": "/kaggle/working/null_music_v1_s2028/history_learned_zero.csv",
+      "sha256": "2213f0b0fd8e519a00b23a8d128be904b65499bee8cb87f7d63a3645236218d4"
+    },
+    "null_music_v1_learned_zero.safetensors": {
+      "path": "/kaggle/working/null_music_v1_s2028/null_music_v1_learned_zero.safetensors",
+      "sha256": "8f16c8340e4278913b31ec9616cb8ed89b4c46be65791f9f4a0e1e0794a702c9"
+    },
+    "report.json": {
+      "path": "/kaggle/working/null_music_v1_s2028/report.json",
+      "sha256": "1ae16a7493603fbbbcfbfd1cd6e29e973d3f2cbb14ce645615ac7374d837de1c"
+    },
+    "sanity_losses.csv": {
+      "path": "/kaggle/working/null_music_v1_s2028/sanity_losses.csv",
+      "sha256": "bfec24c95ca7a6096f1ed6343a83be009a8dc307d915f6c5ec5b75d7ecc0a275"
+    },
+    "val_losses.csv": {
+      "path": "/kaggle/working/null_music_v1_s2028/val_losses.csv",
+      "sha256": "75c1ff35990819ac5afac7ec4d720f722758db283a43b3944747e5a8813b2466"
+    }
+  },
+  "packages": {
+    "accelerate": "1.15.0",
+    "audiobox_aesthetics": null,
+    "audiocfg": "0.1.0",
+    "diffusers": "0.42.0",
+    "librosa": "0.11.0",
+    "numpy": "2.1.3",
+    "pandas": "2.3.3",
+    "safetensors": "0.8.0",
+    "scipy": "1.16.3",
+    "soundfile": "0.14.0",
+    "torch": "2.11.0+cu130",
+    "torchaudio": "2.11.0+cu130",
+    "transformers": "5.20.2"
+  },
+  "platform": "Linux-6.18.55+-x86_64-with-glibc2.39",
+  "python": "3.13.16"
+}
