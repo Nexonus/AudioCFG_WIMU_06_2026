@@ -1,3 +1,4 @@
+import re
 import shutil
 import subprocess
 import sys
@@ -9,10 +10,12 @@ def git(*args: str) -> str:
     return subprocess.run(["git", *args], capture_output=True, text=True, check=True).stdout.strip()
 
 
-def main(job: str) -> None:
+def main(job: str, *params: str) -> None:
     commit = git("rev-parse", "HEAD")
-    if git("status", "--porcelain", "--untracked-files=no", "--", "src", "pyproject.toml"):
-        sys.exit("uncommitted changes in src/ or pyproject.toml: commit and push first")
+    if git(
+        "status", "--porcelain", "--untracked-files=no", "--", "src", "configs", "pyproject.toml"
+    ):
+        sys.exit("uncommitted changes in src/, configs/ or pyproject.toml: commit and push first")
     if not git("branch", "-r", "--contains", commit):
         sys.exit(f"commit {commit[:8]} is not on GitHub yet: push first")
 
@@ -21,13 +24,16 @@ def main(job: str) -> None:
         for f in src.iterdir():
             shutil.copy(f, tmp)
         run = Path(tmp) / "run.py"
-        run.write_text(
-            run.read_text(encoding="utf-8").replace("__COMMIT__", commit), encoding="utf-8"
-        )
+        text = run.read_text(encoding="utf-8").replace("__COMMIT__", commit)
+        for key, value in (p.split("=", 1) for p in params):
+            text = text.replace(f"__{key}__", value)
+        if re.search(r"__[A-Z]+__", text):
+            sys.exit("unfilled __PLACEHOLDER__ in run.py: pass KEY=VALUE")
+        run.write_text(text, encoding="utf-8")
         kaggle = Path(sys.executable).with_name("kaggle")
         subprocess.run([str(kaggle), "kernels", "push", "-p", tmp], check=True)
-    print(f"pushed {job} at {commit[:8]}")
+    print(f"pushed {job} {' '.join(params)} at {commit[:8]}")
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "smoke")
+    main(*(sys.argv[1:] or ["smoke"]))

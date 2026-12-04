@@ -6,7 +6,16 @@ import pytest
 import torch
 
 from audiocfg.generate.schedule import Schedule
-from audiocfg.generate.sweep import SHARED, build_jobs, collect, run_sweep, select_prompts, shard
+from audiocfg.generate.sweep import (
+    SHARED,
+    build_jobs,
+    collect,
+    input_files,
+    run_sweep,
+    select_prompts,
+    shard,
+    sweep_prompts,
+)
 from audiocfg.nulls.variants import save_null
 from audiocfg.repro.config import SweepConfig
 
@@ -142,3 +151,8 @@ def test_variant_sweep_builds_one_schedule_per_batch(tmp_path):
             assert (g == 3).all()
         assert torch.equal(sched.scale[:, 0], g)
     assert cfg.config_hash() != make_cfg(tmp_path, domain="music").config_hash()
+    assert len(build_jobs(sweep_prompts(cfg), cfg)) == len(clips)
+    assert {k for k in input_files(cfg) if k.startswith("null_")} == {
+        "null_L_base",
+        "null_S_late3_window",
+    }

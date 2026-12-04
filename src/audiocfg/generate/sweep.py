@@ -36,6 +36,26 @@ def select_prompts(prompts: pd.DataFrame, per_domain: int, first: int = 0) -> pd
     return chosen.sort_values(["domain", "rank"]).reset_index(drop=True)
 
 
+def sweep_prompts(cfg: SweepConfig) -> pd.DataFrame:
+    prompts = select_prompts(pd.read_csv(cfg.prompts), cfg.prompts_per_domain, cfg.first_prompt)
+    if cfg.domain:
+        prompts = prompts[prompts["domain"] == cfg.domain].reset_index(drop=True)
+    return prompts
+
+
+def input_files(cfg: SweepConfig) -> dict[str, str]:
+    files = {"prompts": str(cfg.prompts)}
+    specs = dict(cfg.nulls)
+    for name, v in cfg.variants.items():
+        specs |= {f"{name}_base": v.base_null, f"{name}_window": v.window_null or ""}
+        if v.g_curve:
+            files |= {
+                f"g_curve_g{g:g}": f"{v.g_curve}/summary_steps_g{g:g}.csv" for g in v.guidance
+            }
+    files |= {f"null_{k}": v for k, v in specs.items() if v.endswith(".safetensors")}
+    return files
+
+
 def build_jobs(prompts: pd.DataFrame, cfg: SweepConfig) -> list[Job]:
     jobs = []
     stream = f"eval_{cfg.seed_set}"
@@ -67,10 +87,7 @@ def expand_shared(rows: pd.DataFrame, nulls: tuple[str, ...]) -> pd.DataFrame:
 def run_sweep(sao, cfg: SweepConfig, out: Path, shard_index: int = 0, shard_count: int = 1):
     import soundfile as sf
 
-    prompts = select_prompts(pd.read_csv(cfg.prompts), cfg.prompts_per_domain, cfg.first_prompt)
-    if cfg.domain:
-        prompts = prompts[prompts["domain"] == cfg.domain].reset_index(drop=True)
-    jobs = shard(build_jobs(prompts, cfg), shard_index, shard_count)
+    jobs = shard(build_jobs(sweep_prompts(cfg), cfg), shard_index, shard_count)
     zero = torch.zeros(sao.text_shape)
     specs = dict(cfg.nulls)
     for v in cfg.variants.values():
