@@ -61,7 +61,7 @@ Uczę tylko wektor, który model dostaje zamiast opisu: tablicę 128 × 768 (128
 
 #### Cel treningowy
 
-Null uczę tak, żeby model „bez opisu” jak najlepiej odszumiał prawdziwą muzykę: zwykła strata odszumiania SAO na 1999 utworach z FMA (Defferrard i in., 2017), które SAO widział w treningu. Sprawdzam na 299 utworach innych artystów.
+Null uczę tak, żeby model „bez opisu” jak najlepiej odszumiał prawdziwą muzykę: zwykła strata odszumiania SAO na 1999 utworach z FMA (Defferrard i in., 2017), które SAO widział w treningu. Sprawdzam na 299 utworach innych artystów. Żeby wynik nie zależał od jednego losowania, trening powtarzam na trzech rozłącznych zbiorach utworów i z trzema seedami (sekcja 8.3).
 
 #### Wariant $N^{\ast}_{\mathrm{late}}$
 
@@ -297,6 +297,8 @@ Mam 6354 utwory FMA, które były w treningu SAO, pocięte na okna 10 s z przesu
 - **$T_{\mathrm{same}}$:** 1999 losowych innych utworów tych samych artystów (ten sam rozmiar i styl),
 - **$T_{\mathrm{other}}$:** 470 utworów artystów spoza treningu nulla (299 walidacyjnych i 171 pozostałych), porównywanych z 470 losowymi utworami z $T_{\mathrm{null}}$.
 
+Powtórki treningu nulla (sekcja 8.3) zajmują zbiory B i C z tej reszty puli, ale dla nulla używanego w ablacji (zbiór A) to nadal utwory, których nie widział. Pula i trzy zbiory zostają więc takie same jak bez powtórek, a $T_{\mathrm{same}}$ losuję z tych samych 3883 utworów. Gdybym analizował kopiowanie dla nulla z innego zbioru, role się zamieniają: dla nulla uczonego na zbiorze B niewidziane są zbiory A i C.
+
 ### 7.2 Prompty i warunki
 
 Z metadanych FMA (gatunek, tytuł, wykonawca, tagi, tak jak w treningu SAO) buduję 300 promptów, po 100 z każdego zbioru. Dla każdego generuję 2 seedy w 4–5 warunkach: oryginał i $L$ przy g = 7, kandydat przy jego głównej skali oraz oryginał przy g dopasowanym do CLAP wariantu $L$ i kandydata. Daje to ok. 2400–3000 klipów. Dopasowanie CLAP jest potrzebne, bo wariant słabiej trzymający się opisu kopiowałby rzadziej tylko z tego powodu ($L$ ma CLAP 0,31 wobec 0,42 oryginału). Dodatkowo sprawdzam wszystkie 4464 klipy z testu (sekcja 4.3), bez nowych generacji, co daje krzywą kopiowania oryginału w zależności od g.
@@ -329,6 +331,17 @@ Każdą różnicę liczę wprost w docelowym kierunku, zamiast odwracać znak p�
 
 Wszystkie klipy testowe, pary do kalibracji MID oraz 20 najbardziej podejrzanych par z analizy kopiowania (wraz z oknami FMA) publikuję jako dataset na Hugging Face. Do tego statyczna strona odsłuchowa z przykładami opisywanych zjawisk (przesterowanie, uproszczenie muzyki, spadek CLAP), podpiętymi pod wiersze tabel. Wszystkie 6354 utwory FMA z treningu SAO mają licencje CC-BY (5116) lub CC0 (1238), więc mogę publikować 10-sekundowe okna z atrybucją. Dla MTG-Jamendo publikuję tylko identyfikatory.
 
+### 8.3 Powtarzalność treningu nulla
+
+Wnioski o $N^{\ast}$ z prototypu opierały się na jednym treningu: jednym zbiorze utworów i jednym seedzie. Trening powtarzam więc na trzech rozłącznych zbiorach po 2000 utworów z tej samej puli: A to dotychczasowy zbiór, a B i C to kolejne losowania bez wspólnych utworów. Każdy zbiór trenuję z trzema seedami, co daje 9 nulli $N^{\ast}$. $N^{\ast}_{\mathrm{late}}$ trenuję na zbiorze A, też z trzema seedami. Walidacja (299 utworów odłożonych artystów) i jej losowania szumu są wspólne dla wszystkich przebiegów, więc porównania są sparowane po utworach. Seed zmienia kolejność utworów w batchach, poziomy szumu i sam szum, a start jest zawsze od zer, czyli od oryginalnego SAO. Zbiory nie mają wspólnych utworów, ale w większości mają wspólnych artystów. Sprawdzam więc wrażliwość na losowanie utworów, a uogólnienie na nowych artystów mierzy walidacja.
+
+Dla każdego nulla liczę stratę z W1, podobieństwo do pozostałych nulli (kosinus) i Etap 0 przy g = 2, 3, 4,5 i 7 na tej samej trajektorii. Raportuję średnią i rozrzut między seedami i między zbiorami, a nie pojedynczy przebieg. Wynik uznaję za powtarzalny, jeśli spełnione są trzy warunki:
+1. 95% przedział ufności zysku z W1 jest powyżej zera dla każdego z 9 nulli $N^{\ast}$, a rozrzut między zbiorami nie przekracza połowy średniego zysku (?).
+2. Dla każdego nulla i każdego g siła guidance jest poniżej 1 w krokach 1–10 i powyżej 1 w krokach 41–50.
+3. Reguła z sekcji 3.3 daje ten sam werdykt dla wszystkich 9 nulli.
+
+Ablację robię na dotychczasowym nullu (zbiór A, pierwszy seed). Jeśli któryś warunek nie zachodzi, piszę to wprost i rozważam wybór nulla od nowa.
+
 ---
 
 ## 9. Stack technologiczny, harmonogram i budżet GPU
@@ -351,7 +364,7 @@ Python 3.10+, PyTorch, diffusers (SAO 1.0), transformers (dwa modele CLAP), Audi
 | Okres | Zadania | GPU (2×T4) |
 |---|---|---|
 | 28.11–30.11 | Poprawki tabel prototypu, wynik W3 w raporcie, publikacja próbek A/B. Etap 0 dla g = 7. | ~1 h |
-| 1.12–6.12 | Etap 0 dla g = 2, 3 i 4,5, decyzja o $N^{\ast}_{\mathrm{late}}$ (ewentualny trening i pomiar). Kod harmonogramów, $S_{\mathrm{late}}^{\parallel}$, Interval i CADS. Ablacja dev, część 1 (najpierw oryginał, potrzebny do MID). | ~12 h |
+| 1.12–6.12 | Etap 0 dla g = 2, 3 i 4,5, decyzja o $N^{\ast}_{\mathrm{late}}$ (ewentualny trening i pomiar). Powtórki treningu nulla (3 zbiory × 3 seedy, $N^{\ast}_{\mathrm{late}}$ × 3 seedy) i Etap 0 dla wszystkich nulli (sekcja 8.3). Kod harmonogramów, $S_{\mathrm{late}}^{\parallel}$, Interval i CADS. Ablacja dev, część 1 (najpierw oryginał, potrzebny do MID). | ~22 h (?) |
 | 7.12–13.12 | Ablacja dev, część 2, i ocena dev. Odsłuch MID (40 par + 4 kontrolne) i zbieranie ocen. | ~14 h |
 | 14.12–20.12 | Wyznaczenie MID. Wybór kandydata i jego skali, zapisanie wszystkich wyborów przed testem. Generacja i ocena testu. | ~14 h |
 | 21.12–27.12 | Przygotowanie pul FMA i MTG-Jamendo. Generacje do kontroli kopiowania, kalibracja progów CLAP i mel. | ~12 h |
@@ -362,13 +375,14 @@ Python 3.10+, PyTorch, diffusers (SAO 1.0), transformers (dwa modele CLAP), Audi
 
 | Budżet GPU (Kaggle 2×T4, limit 30 h/tydzień) | Szacowany czas |
 |---|---|
-| Etap 0 (4 skale g i krzywa straty) oraz ewentualny trening $N^{\ast}_{\mathrm{late}}$ | ~3,5 h |
+| Etap 0 (4 skale g i krzywa straty) | ~2,6 h |
+| Powtórki treningu nulla (8 nowych $N^{\ast}$ i 3 $N^{\ast}_{\mathrm{late}}$) oraz Etap 0 dla 12 nulli | ~19 h (?) |
 | Ablacja dev (61 konfiguracji, 8784 klipy) | ~22,5 h |
 | Test końcowy (31 konfiguracji, 4464 klipy) | ~12,0 h |
 | Kontrola kopiowania: generacja (2400–3000 klipów) i przygotowanie pul | ~9,5 h |
 | Ocena ok. 16 tys. klipów (dwa CLAP-y, Audiobox Aesthetics, PANNs CNN14) | ~6,5 h |
 | Bufor na powtórki i przerwane sesje | ~6,0 h |
-| **Łącznie (maks. 14 h w tygodniu)** | **~60 h** |
+| **Łącznie (maks. 22 h w tygodniu)** | **~78 h (?)** |
 
 Jeśli reguła z sekcji 3 wyklucza $N^{\ast}_{\mathrm{late}}$ albo zawęża ablację, zaoszczędzony czas idzie na kopiowanie.
 
