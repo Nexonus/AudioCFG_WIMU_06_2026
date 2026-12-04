@@ -7,8 +7,8 @@ from pathlib import Path
 COMMIT = "__COMMIT__"
 # (config, train seeds); runs are spread over both GPUs, two at a time
 RUNS = [
-    ("configs/null_music_v1.yaml", [2027, 2028]),
-    ("configs/null_music_late.yaml", [2026, 2027, 2028]),
+    ("configs/null_music_B.yaml", [2026, 2027, 2028]),
+    ("configs/null_music_C.yaml", [2026, 2027, 2028]),
 ]
 SMOKE = False
 REPO = "https://github.com/Nexonus/AudioCFG_WIMU_06_2026"
