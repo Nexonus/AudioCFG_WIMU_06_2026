@@ -5,7 +5,9 @@ import pandas as pd
 import pytest
 import torch
 
+from audiocfg.generate.schedule import Schedule
 from audiocfg.generate.sweep import SHARED, build_jobs, collect, run_sweep, select_prompts, shard
+from audiocfg.nulls.variants import save_null
 from audiocfg.repro.config import SweepConfig
 
 pytest.importorskip("soundfile")
@@ -42,9 +44,11 @@ class FakeSAO:
 
     def __init__(self):
         self.calls = []
+        self.schedules = []
 
-    def sample(self, prompts, seeds, guidance, null_text, num_steps, seconds):
+    def sample(self, prompts, seeds, guidance, null_text, num_steps, seconds, schedule=None):
         self.calls.append(list(zip(prompts, seeds, guidance, strict=True)))
+        self.schedules.append((null_text, schedule))
         b = len(prompts)
         audio = torch.stack([torch.full((2, 441), s % 7 / 10) for s in seeds])
         return SimpleNamespace(
@@ -108,3 +112,33 @@ def test_select_prompts_window():
     )
     assert select_prompts(prompts, 2)["prompt_id"].tolist() == ["p0", "p1"]
     assert select_prompts(prompts, 2, first=3)["prompt_id"].tolist() == ["p3", "p4"]
+
+
+def test_variant_sweep_builds_one_schedule_per_batch(tmp_path):
+    learned = save_null(tmp_path / "n.safetensors", torch.ones(FakeSAO.text_shape))
+    variants = {
+        "Z": {"guidance": [1, 3]},
+        "L": {"base_null": str(learned), "guidance": [3]},
+        "S_late3": {"window_null": str(learned), "start": 3, "guidance": [3, 7]},
+    }
+    cfg = make_cfg(tmp_path, domain="music", variants=variants, batch_size=2)
+    jobs = build_jobs(select_prompts(pd.read_csv(cfg.prompts), 2), cfg)
+    assert len(jobs) == 4 * 2 * 5 and {j.null for j in jobs} == set(variants)
+    out = tmp_path / "run"
+    out.mkdir()
+    sao = FakeSAO()
+    run_sweep(sao, cfg, out)
+    clips = collect(out, ())
+    assert len(clips) == 2 * 2 * 5 and set(clips.domain) == {"music"}
+    order = [c[0] for c in sao.schedules]
+    assert len(order) == 10
+    for (base, sched), calls in zip(sao.schedules, sao.calls, strict=True):
+        assert isinstance(sched, Schedule) and sched.steps == cfg.steps
+        g = torch.tensor([c[2] for c in calls])
+        if sched.alpha.any():
+            assert sched.alpha.tolist() == [[False, False, True, True]] * len(calls)
+            assert (base == 0).all() and (sched.window_null == 1).all()
+        elif (base == 1).all():
+            assert (g == 3).all()
+        assert torch.equal(sched.scale[:, 0], g)
+    assert cfg.config_hash() != make_cfg(tmp_path, domain="music").config_hash()

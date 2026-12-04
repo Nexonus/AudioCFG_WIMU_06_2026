@@ -1,0 +1,93 @@
+# Proposal 4.2: dev ablation, 61 configurations x 48 music prompts x 3 seeds = 8784 clips.
+# Steps are 1-based; a window [start, end] is inclusive (sigma at step k: results/stage0/summary_steps_g*.csv).
+name: ablation_dev
+master_seed: 2026
+output_dir: outputs
+
+prompts: data/eval_prompts.csv
+domain: music
+prompts_per_domain: 48
+first_prompt: 0
+samples_per_prompt: 3
+seed_set: dev
+
+steps: 50
+seconds: 10.0
+batch_size: 4
+
+variants:
+  Z:
+    guidance: [1, 1.5, 2, 2.5, 3, 4.5, 6, 7, 9]
+  L:
+    base_null: results/null_music_v1/null_music_v1_learned_zero.safetensors
+    guidance: [3, 4.5, 7]
+  M:
+    base_null: "t5:music"
+    guidance: [3, 4.5, 7]
+  S_late20:
+    window_null: results/null_music_v1/null_music_v1_learned_zero.safetensors
+    start: 20
+    guidance: [3, 4.5, 7]
+  S_late25:
+    window_null: results/null_music_v1/null_music_v1_learned_zero.safetensors
+    start: 25
+    guidance: [3, 4.5, 7]
+  S_late35:
+    window_null: results/null_music_v1/null_music_v1_learned_zero.safetensors
+    start: 35
+    guidance: [3, 4.5, 7]
+  SL_late25:
+    window_null: results/null_music_late_s2026/null_music_late_learned_zero.safetensors
+    start: 25
+    guidance: [3, 4.5, 7]
+  SL_late35:
+    window_null: results/null_music_late_s2026/null_music_late_learned_zero.safetensors
+    start: 35
+    guidance: [3, 4.5, 7]
+  S_early25:
+    window_null: results/null_music_v1/null_music_v1_learned_zero.safetensors
+    end: 24
+    guidance: [3, 4.5, 7]
+  S_par20:
+    window_null: results/null_music_v1/null_music_v1_learned_zero.safetensors
+    start: 20
+    parallel: true
+    guidance: [4.5]
+  S_par25:
+    window_null: results/null_music_v1/null_music_v1_learned_zero.safetensors
+    start: 25
+    parallel: true
+    guidance: [4.5]
+  S_par35:
+    window_null: results/null_music_v1/null_music_v1_learned_zero.safetensors
+    start: 35
+    parallel: true
+    guidance: [4.5]
+  Z_late20:
+    g_curve: results/stage0
+    start: 20
+    guidance: [3, 4.5, 7]
+  Z_late25:
+    g_curve: results/stage0
+    start: 25
+    guidance: [3, 4.5, 7]
+  Z_late35:
+    g_curve: results/stage0
+    start: 35
+    guidance: [3, 4.5, 7]
+  Interval10:
+    start: 10
+    end: 45
+    outside_g: 1
+    guidance: [3, 4.5, 7, 9]
+  Interval20:
+    start: 20
+    end: 45
+    outside_g: 1
+    guidance: [3, 4.5, 7, 9]
+  CADS010:
+    cads_noise: 0.1
+    guidance: [3, 4.5, 7, 9]
+  CADS025:
+    cads_noise: 0.25
+    guidance: [3, 4.5, 7, 9]

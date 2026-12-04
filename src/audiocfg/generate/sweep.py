@@ -8,6 +8,7 @@ from pathlib import Path
 import pandas as pd
 import torch
 
+from audiocfg.generate.schedule import build_schedule, load_g_curve
 from audiocfg.nulls.variants import resolve_null
 from audiocfg.repro.config import SweepConfig
 from audiocfg.repro.seeds import derive_seed
@@ -41,6 +42,11 @@ def build_jobs(prompts: pd.DataFrame, cfg: SweepConfig) -> list[Job]:
     for k in range(cfg.samples_per_prompt):
         for row in prompts.itertuples():
             seed = derive_seed(cfg.master_seed, stream, row.prompt_id, k)
+            for name, v in cfg.variants.items():
+                for g in v.guidance:
+                    jobs.append(Job(row.prompt_id, row.domain, row.text, k, seed, float(g), name))
+            if cfg.variants:
+                continue
             for g in cfg.guidance:
                 nulls = [SHARED] if g == 1 else list(cfg.nulls)
                 for null in nulls:
@@ -62,17 +68,31 @@ def run_sweep(sao, cfg: SweepConfig, out: Path, shard_index: int = 0, shard_coun
     import soundfile as sf
 
     prompts = select_prompts(pd.read_csv(cfg.prompts), cfg.prompts_per_domain, cfg.first_prompt)
+    if cfg.domain:
+        prompts = prompts[prompts["domain"] == cfg.domain].reset_index(drop=True)
     jobs = shard(build_jobs(prompts, cfg), shard_index, shard_count)
-    nulls = {name: resolve_null(spec, sao) for name, spec in cfg.nulls.items()}
     zero = torch.zeros(sao.text_shape)
-    nulls = {k: zero if v is None else v.float() for k, v in nulls.items()}
-    nulls[SHARED] = zero
+    specs = dict(cfg.nulls)
+    for v in cfg.variants.values():
+        specs |= {s: s for s in (v.base_null, v.window_null) if s is not None}
+    resolved = {name: resolve_null(spec, sao) for name, spec in specs.items()}
+    resolved = {k: zero if v is None else v.float() for k, v in resolved.items()}
+    nulls = {k: resolved[k] for k in cfg.nulls} | {SHARED: zero}
+    curves = {
+        (name, g): load_g_curve(v.g_curve, g)
+        for name, v in cfg.variants.items()
+        if v.g_curve
+        for g in v.guidance
+    }
 
     log_path = out / f"clips_shard{shard_index}.jsonl"
     done = set()
     if log_path.exists():
         done = {json.loads(line)["clip"] for line in log_path.read_text("utf-8").splitlines()}
     todo = [j for j in jobs if j.clip not in done]
+    if cfg.variants:
+        # batches of one variant: a parallel batch then pays its third pass alone
+        todo.sort(key=lambda j: list(cfg.variants).index(j.null))
     print(f"shard {shard_index}/{shard_count}: {len(jobs)} jobs, {len(todo)} to do", flush=True)
 
     t0 = time.perf_counter()
@@ -80,14 +100,33 @@ def run_sweep(sao, cfg: SweepConfig, out: Path, shard_index: int = 0, shard_coun
         for start in range(0, len(todo), cfg.batch_size):
             batch = todo[start : start + cfg.batch_size]
             tb = time.perf_counter()
-            result = sao.sample(
-                [j.text for j in batch],
-                [j.seed for j in batch],
-                [j.guidance for j in batch],
-                torch.stack([nulls[j.null] for j in batch]),
-                num_steps=cfg.steps,
-                seconds=cfg.seconds,
-            )
+            if cfg.variants:
+                vs = [cfg.variants[j.null] for j in batch]
+                schedule = build_schedule(
+                    vs,
+                    [j.guidance for j in batch],
+                    [resolved[v.window_null] if v.window_null else zero for v in vs],
+                    cfg.steps,
+                    [curves.get((j.null, j.guidance)) for j in batch],
+                )
+                result = sao.sample(
+                    [j.text for j in batch],
+                    [j.seed for j in batch],
+                    [j.guidance for j in batch],
+                    torch.stack([resolved[v.base_null] for v in vs]),
+                    num_steps=cfg.steps,
+                    seconds=cfg.seconds,
+                    schedule=schedule,
+                )
+            else:
+                result = sao.sample(
+                    [j.text for j in batch],
+                    [j.seed for j in batch],
+                    [j.guidance for j in batch],
+                    torch.stack([nulls[j.null] for j in batch]),
+                    num_steps=cfg.steps,
+                    seconds=cfg.seconds,
+                )
             per_clip = (time.perf_counter() - tb) / len(batch)
             audio = result.audio.float().cpu()
             for i, job in enumerate(batch):

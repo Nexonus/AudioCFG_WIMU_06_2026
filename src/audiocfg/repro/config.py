@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import ClassVar, TypeVar
 
 import yaml
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, model_validator
 
 T = TypeVar("T", bound="StageConfig")
 
@@ -75,6 +75,34 @@ class NullTrainConfig(StageConfig):
     unhashed_defaults: ClassVar[tuple[str, ...]] = ("train_seed", "sigma_range")
 
 
+class Variant(BaseModel):
+    """Null and guidance schedule; steps are 1-based and the window [start, end] is inclusive."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    guidance: tuple[float, ...]
+    base_null: str = "zero"
+    window_null: str | None = None
+    start: int = 1
+    end: int | None = None
+    parallel: bool = False
+    g_curve: str | None = None
+    outside_g: float | None = None
+    cads_noise: float = 0.0
+    cads_tau: tuple[float, float] = (0.6, 0.9)
+    cads_psi: float = 1.0
+
+    @model_validator(mode="after")
+    def _check(self):
+        if self.parallel and (self.window_null is None or self.base_null != "zero"):
+            raise ValueError("parallel needs window_null and the zero null outside it")
+        if self.g_curve and self.window_null:
+            raise ValueError("g_curve changes g only; use it with one null")
+        if not 0 <= self.cads_tau[0] < self.cads_tau[1] <= 1:
+            raise ValueError("cads_tau must satisfy 0 <= tau1 < tau2 <= 1")
+        return self
+
+
 class SweepConfig(StageConfig):
     prompts: Path = Path("data/eval_prompts.csv")
     prompts_per_domain: int = 24
@@ -86,8 +114,10 @@ class SweepConfig(StageConfig):
     steps: int = 50
     seconds: float = 10.0
     batch_size: int = 4
+    domain: str | None = None
+    variants: dict[str, Variant] = {}
     # added after pilot A: left out of the hash at its default so pilot A keeps its hash
-    unhashed_defaults: ClassVar[tuple[str, ...]] = ("first_prompt",)
+    unhashed_defaults: ClassVar[tuple[str, ...]] = ("first_prompt", "domain", "variants")
 
 
 class Stage0Config(StageConfig):

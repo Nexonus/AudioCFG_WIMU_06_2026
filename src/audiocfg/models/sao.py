@@ -193,10 +193,17 @@ class StableAudio:
         seconds_start: float = 0.0,
         decode: bool = True,
         probe_nulls: dict[str, torch.Tensor] | None = None,
+        schedule=None,
     ) -> SampleOutput:
         batch = len(prompts)
         if len(seeds) != batch:
             raise ValueError("one seed per prompt")
+        if schedule is not None:
+            if probe_nulls:
+                raise ValueError("probe_nulls and schedule cannot be combined")
+            return self._sample_scheduled(
+                prompts, seeds, schedule, null_text, num_steps, seconds, seconds_start, decode
+            )
         scale = torch.as_tensor(guidance_scale, dtype=torch.float32).flatten()
         scale = scale.expand(batch) if scale.numel() == 1 else scale
         use_cfg = bool((scale > 1).any())
@@ -236,20 +243,89 @@ class StableAudio:
                 out = combine_cfg(uncond, cond, scale)
             latents = self.scheduler.step(out, t, latents, generator=generators).prev_sample
 
-        audio = latents
-        if decode:
-            start, end = int(seconds_start * self.sample_rate), int(seconds * self.sample_rate)
-            # One clip at a time: the VAE decodes the full 47 s window and runs out of memory
-            # on a 16 GB T4 for batches > 4.
-            audio = torch.cat(
-                [self.vae.decode(z.unsqueeze(0)).sample[:, :, start:end] for z in latents]
-            )
         return SampleOutput(
-            audio=audio,
+            audio=self._decode(latents, seconds_start, seconds) if decode else latents,
             latents=latents,
             guidance_rms=torch.stack(norms, dim=1).cpu() if norms else None,
             sample_rate=self.sample_rate,
             probe={k: torch.stack(v, dim=1).cpu() for k, v in probe.items()} or None,
+        )
+
+    def _decode(self, latents, seconds_start: float, seconds: float) -> torch.Tensor:
+        start, end = int(seconds_start * self.sample_rate), int(seconds * self.sample_rate)
+        # One clip at a time: the VAE decodes the full 47 s window and runs out of memory
+        # on a 16 GB T4 for batches > 4.
+        return torch.cat([self.vae.decode(z.unsqueeze(0)).sample[:, :, start:end] for z in latents])
+
+    def _sample_scheduled(
+        self, prompts, seeds, schedule, null_text, num_steps, seconds, seconds_start, decode
+    ) -> SampleOutput:
+        """CFG with a per-clip, per-step null and scale (proposal 4.2).
+
+        Per step: alpha picks the window null instead of the base null; parallel runs a third
+        pass with the window null and keeps only its component along d (S_late^par); CADS
+        noises the text tokens of the prompt, never the null.
+        """
+        from audiocfg.generate.schedule import cads_gamma, cads_noise, t_cads
+        from audiocfg.repro.seeds import derive_seed
+
+        batch = len(prompts)
+        self.scheduler.set_timesteps(num_steps, device=self.device)
+        if schedule.steps != len(self.scheduler.timesteps):
+            raise ValueError(f"schedule has {schedule.steps} steps, sampler {num_steps}")
+        cond_states, global_states = self.conditioning(prompts, seconds_start, seconds)
+        if null_text is None:
+            null_text = torch.zeros(self.text_shape, dtype=cond_states.dtype)
+        base = build_uncond(null_text.to(cond_states), batch)
+        win = build_uncond(schedule.window_null.to(cond_states), batch)
+        n_text = self.text_shape[0]
+
+        dev = self.device
+        alpha, parallel = schedule.alpha.to(dev), schedule.parallel.to(dev)
+        scale = schedule.scale.to(dev)
+        strength = schedule.cads_noise.to(dev)
+        use_cads = bool((strength > 0).any())
+        tau1, tau2 = schedule.cads_tau.to(dev).unbind(1)
+        cads_gens = [torch.Generator("cpu").manual_seed(derive_seed(int(s), "cads")) for s in seeds]
+
+        generators = [torch.Generator("cpu").manual_seed(int(s)) for s in seeds]
+        latents = self.initial_noise(generators) * self.scheduler.init_noise_sigma
+        rotary = self.rotary(latents.shape[2], global_states.shape[1])
+        sigmas = self.scheduler.sigmas
+        norms = []
+
+        for k, t in enumerate(self.scheduler.timesteps):
+            cond = cond_states
+            if use_cads:
+                noise = torch.stack([torch.randn(self.text_shape, generator=g) for g in cads_gens])
+                gamma = cads_gamma(t_cads(sigmas[k]), tau1, tau2)
+                text = cond_states[:, :n_text]
+                psi = schedule.cads_psi.to(dev)
+                noised = cads_noise(text.float(), gamma, strength, psi, noise).to(text.dtype)
+                text = torch.where((strength > 0).view(-1, 1, 1), noised, text)
+                cond = torch.cat([text, cond_states[:, n_text:]], dim=1)
+            uncond = torch.where(alpha[:, k].view(-1, 1, 1), win, base)
+            extra = bool(parallel[:, k].any())
+            states = [uncond, cond, win] if extra else [uncond, cond]
+            n = len(states)
+            model_in = self.scheduler.scale_model_input(torch.cat([latents] * n), t)
+            out = self.predict(
+                model_in, t, torch.cat(states), torch.cat([global_states] * n), rotary
+            )
+            u, c, *rest = out.chunk(n)
+            g = scale[:, k]
+            norms.append(guidance_rms(u, c))
+            v = combine_cfg(u, c, g)
+            if extra:
+                g_eff = null_projection(u, c, rest[0], g)[:, 1]
+                v = torch.where(parallel[:, k].view(-1, 1, 1), combine_cfg(u, c, g_eff), v)
+            latents = self.scheduler.step(v, t, latents, generator=generators).prev_sample
+
+        return SampleOutput(
+            audio=self._decode(latents, seconds_start, seconds) if decode else latents,
+            latents=latents,
+            guidance_rms=torch.stack(norms, dim=1).cpu(),
+            sample_rate=self.sample_rate,
         )
 
 
