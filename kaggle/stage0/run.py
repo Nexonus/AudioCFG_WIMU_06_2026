@@ -3,13 +3,13 @@ import sys
 from pathlib import Path
 
 COMMIT = "__COMMIT__"
-CONFIG = "configs/stage0.yaml"
-GUIDANCE = ["2", "3", "4.5"]
-LOSSES = False
+CONFIG = "configs/stage0_replicas.yaml"
+GUIDANCE = ["2", "3", "4.5", "7"]
+LOSSES = True
 REPO = "https://github.com/Nexonus/AudioCFG_WIMU_06_2026"
 WORK = Path("/kaggle/working")
 SRC = WORK / "AudioCFG"
-OUT = WORK / "stage0"
+OUT = WORK / "stage0_replicas"
 
 
 def sh(*cmd, cwd=SRC):
