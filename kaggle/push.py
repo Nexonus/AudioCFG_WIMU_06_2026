@@ -31,7 +31,12 @@ def main(job: str, *params: str) -> None:
             sys.exit("unfilled __PLACEHOLDER__ in run.py: pass KEY=VALUE")
         run.write_text(text, encoding="utf-8")
         kaggle = Path(sys.executable).with_name("kaggle")
-        subprocess.run([str(kaggle), "kernels", "push", "-p", tmp], check=True)
+        res = subprocess.run(
+            [str(kaggle), "kernels", "push", "-p", tmp], capture_output=True, text=True, check=True
+        )
+        print(res.stdout.strip())
+        if "successfully pushed" not in res.stdout:
+            sys.exit("kaggle did not accept the push")
     print(f"pushed {job} {' '.join(params)} at {commit[:8]}")
 
 
