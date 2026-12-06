@@ -50,12 +50,14 @@ def late_summary(traj: pd.DataFrame, late_sigma: float) -> dict:
     out = {"late_sigma": late_sigma, "late_steps": sorted(int(s) for s in late["step"].unique())}
     for null, d in late.groupby("null"):
         clip = d.groupby(CLIP)[["beta", "g_eff", "rho"]].mean()
+        prompt = clip.groupby(level="prompt_id").mean()
         ok = d[np.isfinite(d["strength"])]
         out[null] = {
-            "g_eff": paired_ci(clip["g_eff"].to_numpy()),
-            "rho": paired_ci(clip["rho"].to_numpy()),
+            "g_eff": paired_ci(prompt["g_eff"].to_numpy()),
+            "rho": paired_ci(prompt["rho"].to_numpy()),
             "clips_beta_negative": int((clip["beta"] < 0).sum()),
             "clips": len(clip),
+            "prompts": len(prompt),
             "strength": float((ok["strength"] * ok["d_rms"]).sum() / ok["d_rms"].sum()),
             "rows_dropped": int(len(d) - len(ok)),
         }

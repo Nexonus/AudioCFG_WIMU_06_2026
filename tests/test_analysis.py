@@ -179,6 +179,7 @@ def test_stage0_step_late_and_blocks():
     late = late_summary(traj, 13.0)
     assert late["late_steps"] == [3, 4]
     assert late["learned"]["clips_beta_negative"] == 2 and late["learned"]["clips"] == 4
+    assert late["learned"]["prompts"] == 2 and late["learned"]["g_eff"]["n"] == 2
     assert abs(late["learned"]["g_eff"]["mean"] - 7.9) < 1e-9
 
     clips = pd.DataFrame(

@@ -1,0 +1,156 @@
+{
+  "command": [
+    "/usr/local/bin/audiocfg",
+    "stage0-losses",
+    "/kaggle/input/datasets/brunosette/fma-large",
+    "--config",
+    "configs/stage0_replicas.yaml",
+    "--model",
+    "/kaggle/input/datasets/dharmeshjoshi0/stable-audio-open-1-0",
+    "--out",
+    "/kaggle/working/stage0_replicas"
+  ],
+  "config": {
+    "batch_size": 1,
+    "domain": "music",
+    "draws_per_bin": 2,
+    "eval_batch": 8,
+    "first_prompt": 0,
+    "guidance": [
+      7.0,
+      2.0,
+      3.0,
+      4.5
+    ],
+    "late_sigma": 13.0,
+    "master_seed": 2026,
+    "max_seconds": 30.0,
+    "name": "stage0_replicas",
+    "null_tracks": "data/null_tracks.csv",
+    "output_dir": "outputs",
+    "probe_nulls": {
+      "L_A_s2026": "results/null_music_late_s2026/null_music_late_learned_zero.safetensors",
+      "L_A_s2027": "results/null_music_late_s2027/null_music_late_learned_zero.safetensors",
+      "L_A_s2028": "results/null_music_late_s2028/null_music_late_learned_zero.safetensors",
+      "N_A_s2026": "results/null_music_v1/null_music_v1_learned_zero.safetensors",
+      "N_A_s2027": "results/null_music_v1_s2027/null_music_v1_learned_zero.safetensors",
+      "N_A_s2028": "results/null_music_v1_s2028/null_music_v1_learned_zero.safetensors",
+      "N_B_s2026": "results/null_music_B_s2026/null_music_B_learned_zero.safetensors",
+      "N_B_s2027": "results/null_music_B_s2027/null_music_B_learned_zero.safetensors",
+      "N_B_s2028": "results/null_music_B_s2028/null_music_B_learned_zero.safetensors",
+      "N_C_s2026": "results/null_music_C_s2026/null_music_C_learned_zero.safetensors",
+      "N_C_s2027": "results/null_music_C_s2027/null_music_C_learned_zero.safetensors",
+      "N_C_s2028": "results/null_music_C_s2028/null_music_C_learned_zero.safetensors",
+      "t5_music": "t5:music"
+    },
+    "prompts": "data/eval_prompts.csv",
+    "prompts_per_domain": 24,
+    "samples_per_prompt": 2,
+    "seconds": 10.0,
+    "seed_set": "stage0",
+    "sigma_bins": 10,
+    "sigma_range": [
+      0.3,
+      500.0
+    ],
+    "steps": 50
+  },
+  "config_class": "Stage0Config",
+  "config_hash": "47598f1f38e870a5f77c3df0ddfdbe65730cf879916cd0d2762f76dd7ab5d95c",
+  "created_utc": "2026-12-06T06:26:46+00:00",
+  "device": {
+    "cuda": true,
+    "cuda_version": "13.0",
+    "gpus": [
+      "Tesla T4",
+      "Tesla T4"
+    ]
+  },
+  "extra": {},
+  "git": {
+    "branch": "HEAD",
+    "commit": "6a4d4da5904e95ca9f2b1e4c077b1bceda1c7c13",
+    "dirty": false
+  },
+  "inputs": {
+    "null_L_A_s2026": {
+      "path": "results/null_music_late_s2026/null_music_late_learned_zero.safetensors",
+      "sha256": "95a0ec98d378cb7d9f95bdbd682b42b5f72b08589bc25c75bc24cc3000c9c9e9"
+    },
+    "null_L_A_s2027": {
+      "path": "results/null_music_late_s2027/null_music_late_learned_zero.safetensors",
+      "sha256": "45689bee11073083bbdab22f0f0f64eb5eb496083235fd4790d47366b7e581b6"
+    },
+    "null_L_A_s2028": {
+      "path": "results/null_music_late_s2028/null_music_late_learned_zero.safetensors",
+      "sha256": "d683739b08707129b486bd45e592a0ab40f98e30de533623d3b3d6c9f179ed1f"
+    },
+    "null_N_A_s2026": {
+      "path": "results/null_music_v1/null_music_v1_learned_zero.safetensors",
+      "sha256": "8066d567cd62cb9302e99fb98bd478c2605c6e300c0b5e99c45db28ae5afa56a"
+    },
+    "null_N_A_s2027": {
+      "path": "results/null_music_v1_s2027/null_music_v1_learned_zero.safetensors",
+      "sha256": "0468057135cbe6c22552ceaff3bc87ace00fe6d27854d82168ae7e7fc4865106"
+    },
+    "null_N_A_s2028": {
+      "path": "results/null_music_v1_s2028/null_music_v1_learned_zero.safetensors",
+      "sha256": "8f16c8340e4278913b31ec9616cb8ed89b4c46be65791f9f4a0e1e0794a702c9"
+    },
+    "null_N_B_s2026": {
+      "path": "results/null_music_B_s2026/null_music_B_learned_zero.safetensors",
+      "sha256": "e0c8c291439ba5981b71b258568ded78555312bf117fe726ff57490fd1606e0b"
+    },
+    "null_N_B_s2027": {
+      "path": "results/null_music_B_s2027/null_music_B_learned_zero.safetensors",
+      "sha256": "13ff586d8f9cc78edff19530324948e20216d3b8eaeb08459c7a92b4a4f3c245"
+    },
+    "null_N_B_s2028": {
+      "path": "results/null_music_B_s2028/null_music_B_learned_zero.safetensors",
+      "sha256": "94f93b100249be5231952a197c2135cb3809dd7a560fde4efb22b25f84dd2c6e"
+    },
+    "null_N_C_s2026": {
+      "path": "results/null_music_C_s2026/null_music_C_learned_zero.safetensors",
+      "sha256": "a587d2ee7ee66290f619df71a8968e49ef8a39105b385e8cb28f6e5ad5609b37"
+    },
+    "null_N_C_s2027": {
+      "path": "results/null_music_C_s2027/null_music_C_learned_zero.safetensors",
+      "sha256": "ae3871b5c08064322928af70460174e94d6ba4d74d3d86d7f29c5d98326a8932"
+    },
+    "null_N_C_s2028": {
+      "path": "results/null_music_C_s2028/null_music_C_learned_zero.safetensors",
+      "sha256": "b8e3637b8eb6eb3bb40de4703aff1729a54ec4ad8734841cc1e3ca2fa89abb16"
+    },
+    "null_tracks": {
+      "path": "data/null_tracks.csv",
+      "sha256": "ee65db3875ac3c66e4ddc5754f4c6ae82d84162badc54fe9a0eef75450791478"
+    }
+  },
+  "outputs": {
+    "loss_rule": {
+      "path": "/kaggle/working/stage0_replicas/loss_rule.json",
+      "sha256": "c49de1dcb9089aea1b6026f6039a078d0a77769a6cbafadac9c88a2e4eaf4a9a"
+    },
+    "losses_sigma": {
+      "path": "/kaggle/working/stage0_replicas/losses_sigma.csv",
+      "sha256": "2484371178d79128e4355d17a3e78a962560cc6f3b686d6017dcee0b254ad8dd"
+    }
+  },
+  "packages": {
+    "accelerate": "1.15.0",
+    "audiobox_aesthetics": null,
+    "audiocfg": "0.1.0",
+    "diffusers": "0.42.0",
+    "librosa": "0.11.0",
+    "numpy": "2.1.3",
+    "pandas": "2.3.3",
+    "safetensors": "0.8.0",
+    "scipy": "1.16.3",
+    "soundfile": "0.14.0",
+    "torch": "2.11.0+cu130",
+    "torchaudio": "2.11.0+cu130",
+    "transformers": "5.20.2"
+  },
+  "platform": "Linux-6.18.55+-x86_64-with-glibc2.39",
+  "python": "3.13.16"
+}
