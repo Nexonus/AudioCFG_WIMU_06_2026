@@ -269,6 +269,39 @@ def stage0_report(
         typer.echo(json.dumps({k: v for k, v in late.items() if isinstance(v, dict)}, indent=1))
 
 
+@app.command("ablation-report")
+def ablation_report(score_dir: Path, out: Path, ref: str = "Z", n_boot: int = 1000) -> None:
+    import json
+
+    import pandas as pd
+
+    from audiocfg.analysis.ablation import matched_clap, paired_vs_ref, plot, summary
+    from audiocfg.analysis.bootstrap import check_ci
+    from audiocfg.repro.config import ScoreConfig
+    from audiocfg.repro.manifest import build_manifest, write_manifest
+
+    scores = pd.read_parquet(score_dir / "scores.parquet")
+    out.mkdir(parents=True, exist_ok=True)
+    csv = dict(index=False, lineterminator="\n", float_format="%.6g")
+    table = summary(scores)
+    paths = {k: out / f"{k}.csv" for k in ("summary", "paired_vs_ref", "matched_clap")}
+    table.to_csv(paths["summary"], **csv)
+    check_ci(paired_vs_ref(scores, ref)).to_csv(paths["paired_vs_ref"], **csv)
+    check_ci(matched_clap(scores, ref, n_boot=n_boot)).to_csv(paths["matched_clap"], **csv)
+    paths["plot"] = out / "clap_pq.png"
+    plot(table, paths["plot"], ref)
+    score_manifest = json.loads((score_dir / "manifest.json").read_text())
+    cfg = ScoreConfig.model_validate(score_manifest["config"])
+    manifest = build_manifest(
+        cfg,
+        inputs={"scores": score_dir / "scores.parquet"},
+        outputs=paths,
+        extra={"ref": ref, "n_boot": n_boot, "clips": len(scores)},
+    )
+    write_manifest(out / "manifest.json", manifest)
+    typer.echo(table.round(3).to_string())
+
+
 @app.command("null-replicas-report")
 def null_replicas_report(
     results: Path = Path("results"), out: Path = Path("results/null_replicas")

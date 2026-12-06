@@ -1,0 +1,85 @@
+{
+  "command": [
+    "/usr/local/bin/audiocfg",
+    "score",
+    "/kaggle/working/ablation_dev",
+    "--reference",
+    "/kaggle/input/song-describer-dataset/song_describer/audio",
+    "--config",
+    "configs/score_ablation_dev.yaml",
+    "--out",
+    "/kaggle/working/score_ablation_dev_p0"
+  ],
+  "config": {
+    "aesthetics": "facebook/audiobox-aesthetics@9b1dd8e5df9af7216e836a98974fe3b82c56ded6",
+    "batch_size": 16,
+    "clap_models": {
+      "general": "laion/larger_clap_general@ada0c23a36c4e8582805bb38fec3905903f18b41",
+      "music": "laion/larger_clap_music_and_speech@195c3a3e68faebb3e2088b9a79e79b43ddbda76b"
+    },
+    "master_seed": 2026,
+    "name": "score_ablation_dev",
+    "output_dir": "outputs",
+    "primary_clap": {
+      "music": "music",
+      "sfx": "general"
+    },
+    "reference_offset": 30.0,
+    "reference_tracks": 300,
+    "seconds": 10.0
+  },
+  "config_class": "ScoreConfig",
+  "config_hash": "57d33ce20cd480d01d03d284ca747fe5c1073ee9b479eb01d53e3c84d7577712",
+  "created_utc": "2026-12-05T13:36:20+00:00",
+  "device": {
+    "cuda": true,
+    "cuda_version": "13.0",
+    "gpus": [
+      "Tesla T4",
+      "Tesla T4"
+    ]
+  },
+  "extra": {},
+  "git": {
+    "branch": "HEAD",
+    "commit": "79545efa22a0c891aae1b43172a4aae379b82afe",
+    "dirty": false
+  },
+  "inputs": {
+    "clips": {
+      "path": "/kaggle/working/ablation_dev/clips.parquet",
+      "sha256": "d46bf923ce177281444128023c46509e8e66ad938c706168a1793c91bcca5734"
+    }
+  },
+  "outputs": {
+    "diversity": {
+      "path": "/kaggle/working/score_ablation_dev_p0/diversity.parquet",
+      "sha256": "407a76c3c880f014e938cb2aed87ce887137e79b8578bb9b583bbc30d47c1637"
+    },
+    "fd": {
+      "path": "/kaggle/working/score_ablation_dev_p0/fd_music.csv",
+      "sha256": "32dfa831eeec4293af82cc2244a5975df1dcc7c770d6606665cc2ac4461bf87e"
+    },
+    "scores": {
+      "path": "/kaggle/working/score_ablation_dev_p0/scores.parquet",
+      "sha256": "d1f6532fefcc0c8a96ede7f92053e92513882a116b86cee9ca22791e71626df2"
+    }
+  },
+  "packages": {
+    "accelerate": "1.15.0",
+    "audiobox_aesthetics": "0.0.4",
+    "audiocfg": "0.1.0",
+    "diffusers": "0.42.0",
+    "librosa": "0.11.0",
+    "numpy": "2.1.3",
+    "pandas": "2.3.3",
+    "safetensors": "0.8.0",
+    "scipy": "1.16.3",
+    "soundfile": "0.14.0",
+    "torch": "2.11.0+cu130",
+    "torchaudio": "2.11.0+cu130",
+    "transformers": "5.20.2"
+  },
+  "platform": "Linux-6.18.55+-x86_64-with-glibc2.39",
+  "python": "3.13.16"
+}
